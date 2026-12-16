@@ -201,8 +201,9 @@ export async function handleServerAction(req: Request, user: UserRow, deployment
     });
     return json({ ok: true, action, slotReturned: user.role !== 'admin' && !db.query<{ id: number }, [number]>('SELECT id FROM paid_subscriptions WHERE deployment_id = ?').get(deploymentId) });
   }
-  if (!user.ptero_client_api_key) throw Errors.badRequest('Atur Client API key Pterodactyl di Pengaturan agar bisa start, stop, dan reinstall.', 'Add your Pterodactyl Client API key in Settings to start, stop, and reinstall servers.', { code: 'PTERO_CLIENT_KEY_REQUIRED' });
-  const clientKey = decryptSecret(user.ptero_client_api_key);
+  const storedClientKey = getSetting(SETTING_KEYS.pteroClientApiKey, '');
+  if (!storedClientKey) throw Errors.badRequest('Admin belum mengatur PTLC owner/root admin di Pengaturan Sistem.', 'The admin has not configured the owner/root admin Client API key.', { code: 'PTERO_CLIENT_KEY_REQUIRED' });
+  const clientKey = decryptSecret(storedClientKey);
   try {
     if (action === 'reinstall') await Ptero.clientReinstall(row.ptero_identifier, clientKey);
     else {

@@ -27,7 +27,6 @@ export interface UserRow {
   ptero_username: string | null;
   ptero_email: string | null;
   ptero_password: string | null;
-  ptero_client_api_key: string | null;
   is_banned: number;
   flag_reason: string | null;
   last_ip: string | null;
@@ -60,7 +59,6 @@ export function toSessionUser(row: UserRow): SessionUser {
     pteroUsername: row.ptero_username,
     pteroEmail: row.ptero_email,
     pteroPassword: row.ptero_password,
-    pteroClientApiKeySet: Boolean(row.ptero_client_api_key),
     isBanned: Boolean(row.is_banned),
     flagReason: row.flag_reason,
     createdAt: row.created_at,

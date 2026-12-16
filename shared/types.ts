@@ -24,7 +24,6 @@ export interface SessionUser {
   pteroUsername: string | null;
   pteroEmail: string | null;
   pteroPassword: string | null;
-  pteroClientApiKeySet: boolean;
   isBanned: boolean;
   flagReason: string | null;
   createdAt: string;

@@ -1,6 +1,4 @@
 import { getDb } from '../db';
-import * as Ptero from '../pterodactyl';
-import { encryptSecret } from '../security';
 import {
   clearRefCookie,
   clearSessionCookie,
@@ -373,16 +371,8 @@ export async function handleDiscordDisconnect(req: Request): Promise<Response> {
 
 /** PATCH /api/dashboard/profile — language, password, avatar URL (validated). */
 export async function handleUpdateProfile(req: Request, user: UserRow): Promise<Response> {
-  const body = await readJson<{ language?: 'id' | 'en'; password?: string; currentPassword?: string; avatarUrl?: string | null; useDiscordAvatar?: boolean; pteroClientApiKey?: string }>(req);
+  const body = await readJson<{ language?: 'id' | 'en'; password?: string; currentPassword?: string; avatarUrl?: string | null; useDiscordAvatar?: boolean }>(req);
   const db = getDb();
-  if (typeof body.pteroClientApiKey === 'string' && body.pteroClientApiKey.trim()) {
-    const key = body.pteroClientApiKey.trim();
-    if (key.length > 300) throw Errors.badRequest('Client API key tidak valid.', 'Invalid Client API key.');
-    if (!user.ptero_email) throw Errors.conflict('Akun Pterodactyl belum tersedia.', 'Your Pterodactyl account is not ready.');
-    try { await Ptero.validateClientApiKey(key, user.ptero_email); }
-    catch (err) { throw Errors.badRequest(`Client API key gagal diverifikasi: ${err instanceof Error ? err.message : err}`, 'Client API key verification failed.'); }
-    db.query('UPDATE users SET ptero_client_api_key = ? WHERE id = ?').run(encryptSecret(key), user.id);
-  }
   if (body.language === 'id' || body.language === 'en') {
     db.query('UPDATE users SET language = ? WHERE id = ?').run(body.language, user.id);
   }
