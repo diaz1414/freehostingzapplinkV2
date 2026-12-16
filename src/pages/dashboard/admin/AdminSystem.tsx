@@ -37,6 +37,7 @@ interface AdminSettingsShape {
   xoinPerTenThousand: number;
   paidPackagesJson: string;
   paidNodeId: number;
+  paidLifecycleApiKeySet: boolean;
 }
 
 interface NodeInfo {
@@ -70,6 +71,7 @@ export function AdminSystem() {
   const toast = useToast();
   const [data, setData] = useState<AdminSettingsShape | null>(null);
   const [apiKey, setApiKey] = useState('');
+  const [paidLifecycleApiKey, setPaidLifecycleApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -138,8 +140,10 @@ export function AdminSystem() {
         paidNodeId: data.paidNodeId,
       };
       if (apiKey.trim()) body.pteroApiKey = apiKey.trim();
+      if (paidLifecycleApiKey.trim()) body.paidLifecycleApiKey = paidLifecycleApiKey.trim();
       await apiFetch('/api/admin/settings', { method: 'PUT', body });
       setApiKey('');
+      setPaidLifecycleApiKey('');
       setSaved(true);
       toast.success(t('dash.admin.system.saved'));
       await Promise.all([load(), refreshSettings()]);
@@ -214,6 +218,7 @@ export function AdminSystem() {
         </div>
         <p className="mt-3 text-xs text-ink-dim">{lang === 'en' ? 'Suggested launch rate: Rp10,000 = 100 Xoin; paid plans start at Rp20,000/month. Configure plan limits and separate paid Pterodactyl nodes before enabling sales.' : 'Usulan awal: Rp10.000 = 100 Xoin; paket mulai Rp20.000/bulan. Atur spek paket dan node Pterodactyl berbayar sebelum mengaktifkan penjualan.'}</p>
         <p className="mt-2 text-xs text-warning">{lang === 'en' ? 'The Pterodactyl application key must also have server suspend, unsuspend, and delete permissions for the expiry policy to complete.' : 'API key aplikasi Pterodactyl juga harus punya izin suspend, unsuspend, dan hapus server agar kebijakan kedaluwarsa berjalan tuntas.'}</p>
+        <div className="mt-4"><label className="field-label" htmlFor="paid-lifecycle-key">{lang === 'en' ? 'Paid server lifecycle API key' : 'API key untuk siklus server berbayar'}</label><input id="paid-lifecycle-key" type="password" className="input" autoComplete="new-password" value={paidLifecycleApiKey} onChange={(e) => setPaidLifecycleApiKey(e.target.value)} placeholder={data.paidLifecycleApiKeySet ? (lang === 'en' ? 'Key saved; leave blank to keep it' : 'Key tersimpan; kosongkan untuk tetap memakai') : (lang === 'en' ? 'Optional key with suspend/delete permissions' : 'Opsional, key dengan izin suspend/hapus')} /><p className="mt-1 text-[11px] text-ink-dim">{lang === 'en' ? 'Uses the current Pterodactyl panel URL. A separate key can grant lifecycle permissions without changing the free hosting key.' : 'Memakai URL panel Pterodactyl yang sama. Key terpisah bisa memberi izin siklus server tanpa mengubah key hosting gratis.'}</p></div>
       </section>
 
       {/* Pterodactyl */}

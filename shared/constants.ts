@@ -53,6 +53,7 @@ export const SETTING_KEYS = {
   xoinPerTenThousand: 'xoin_per_ten_thousand',
   paidPackagesJson: 'paid_packages_json',
   paidNodeId: 'paid_node_id',
+  paidLifecycleApiKey: 'paid_lifecycle_api_key',
 } as const;
 
 export interface PublicSettings {

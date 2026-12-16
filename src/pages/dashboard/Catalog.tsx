@@ -32,6 +32,10 @@ export function CatalogPage() {
   }, []);
   const buy = async (planIndex: number) => {
     if (!runtimeId || !serverName.trim()) { toast.error(en ? 'Enter a server name and choose a runtime.' : 'Isi nama server dan pilih runtime.'); return; }
+    const plan = plans[planIndex];
+    if (!plan || !window.confirm(en
+      ? `Create ${serverName.trim()} on ${plan.name} for ${priceInXoin(Number(plan.price))} Xoin? It renews monthly. Unpaid expired servers are suspended, then deleted after seven days.`
+      : `Buat ${serverName.trim()} pada paket ${plan.name} seharga ${priceInXoin(Number(plan.price))} Xoin? Tagihan diperpanjang bulanan. Server kedaluwarsa yang belum dibayar akan disuspend, lalu dihapus setelah tujuh hari.`)) return;
     setBusy(true);
     try {
       const res = await apiFetch<{ subscription: { monthlyXoin: number; expiresAt: string } }>('/api/dashboard/paid-servers', { method: 'POST', body: { serverName: serverName.trim(), eggMappingId: runtimeId, planIndex } });
@@ -46,6 +50,7 @@ export function CatalogPage() {
     catch (err) { toast.error(errorMessage(err, lang)); }
     finally { setBusy(false); }
   };
+  const priceInXoin = (rupiah: number) => Math.ceil(rupiah / 10000 * (settings?.xoinPerTenThousand ?? 100));
   return <div className="space-y-5">
     <PageHeader eyebrow={en ? 'PAID HOSTING' : 'HOSTING BERBAYAR'} title={en ? 'Server catalog' : 'Katalog server'} subtitle={en ? 'Monthly plans will use a dedicated paid node pool and Xoin wallet.' : 'Paket bulanan akan memakai node khusus berbayar dan saldo Xoin.'} />
     <div className="surface flex flex-wrap items-center justify-between gap-3 p-4">
@@ -59,6 +64,7 @@ export function CatalogPage() {
       {plans.map((plan, index) => <article key={plan.name} className="surface p-5">
         <div className="flex items-center justify-between"><h2 className="font-semibold">{plan.name}</h2><ShoppingBag size={17} className="text-accent" /></div>
         <p className="mt-4 text-2xl font-bold tabular">Rp{Number(plan.price).toLocaleString('id-ID')}<span className="text-xs font-normal text-ink-dim"> / {en ? 'month' : 'bulan'}</span></p>
+        <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-accent"><XoinIcon size={14} />{priceInXoin(Number(plan.price))} Xoin / {en ? 'month' : 'bulan'}</p>
         <div className="mt-4 space-y-2 text-sm text-ink-muted"><p>{(Number(plan.memoryMb) / 1024).toLocaleString('id-ID')} GB RAM</p><p>{plan.cpuPercent}% CPU</p><p>{(Number(plan.diskMb) / 1024).toLocaleString('id-ID')} GB disk</p><p className="flex items-center gap-2"><HardDrive size={14} />{en ? 'Paid node allocation' : 'Alokasi node berbayar'}</p></div>
         <button type="button" disabled={busy || !settings?.commerceEnabled || !settings.paidNodeId || !runtimeId} onClick={() => void buy(index)} className="btn btn-primary mt-5 w-full">{!settings?.commerceEnabled || !settings.paidNodeId ? (en ? 'Coming soon' : 'Segera hadir') : busy ? (en ? 'Processing…' : 'Memproses…') : en ? 'Buy for Xoin' : 'Beli dengan Xoin'}</button>
       </article>)}

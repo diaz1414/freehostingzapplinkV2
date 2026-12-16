@@ -1,10 +1,12 @@
-import { getDb, withTransaction } from '../db';
+import { getDb, getSetting, withTransaction } from '../db';
 import { Errors } from '../http';
 import * as Ptero from '../pterodactyl';
 import { createLogger } from '../logger';
 import type { UserRow } from '../auth';
+import { SETTING_KEYS } from '@shared/constants';
 
 const log = createLogger('subscriptions');
+const lifecycleKey = () => getSetting(SETTING_KEYS.paidLifecycleApiKey, '') || undefined;
 
 function addMonth(from: Date): Date {
   const next = new Date(from);
@@ -40,7 +42,7 @@ export async function renewSubscription(user: UserRow, subscriptionId: number) {
   if (!wallet || wallet.xoin_balance < price) throw Errors.badRequest(`Saldo Xoin tidak cukup. Perpanjangan membutuhkan ${price} Xoin.`, `Not enough Xoin. Renewal costs ${price} Xoin.`, { code: 'INSUFFICIENT_XOIN', price });
 
   if (row.status === 'suspended') {
-    try { await Ptero.unsuspendServer(Number(row.ptero_server_id)); }
+    try { await Ptero.unsuspendServer(Number(row.ptero_server_id), lifecycleKey()); }
     catch (err) { throw Errors.conflict(`Panel gagal mengaktifkan server: ${err instanceof Error ? err.message : err}`, 'The panel could not unsuspend this server.'); }
   }
   const now = new Date();
@@ -66,7 +68,7 @@ export async function maintainPaidSubscriptions(): Promise<void> {
   ).all(new Date().toISOString());
   for (const sub of expired) {
     try {
-      await Ptero.suspendServer(sub.ptero_server_id);
+      await Ptero.suspendServer(sub.ptero_server_id, lifecycleKey());
       db.query("UPDATE paid_subscriptions SET status = 'suspended', suspended_at = ? WHERE id = ? AND status = 'active'").run(new Date().toISOString(), sub.id);
       log.info(`Langganan #${sub.id} (${sub.plan_name}) disuspend karena kedaluwarsa.`);
     } catch (err) { log.error(`Gagal suspend langganan #${sub.id}: ${err instanceof Error ? err.message : err}`); }
@@ -78,7 +80,7 @@ export async function maintainPaidSubscriptions(): Promise<void> {
   ).all(new Date(Date.now() - 7 * 86400000).toISOString());
   for (const sub of deleteDue) {
     try {
-      await Ptero.deleteServer(sub.ptero_server_id);
+      await Ptero.deleteServer(sub.ptero_server_id, lifecycleKey());
       db.query("UPDATE paid_subscriptions SET status = 'deleted', deleted_at = ? WHERE id = ? AND status = 'suspended'").run(new Date().toISOString(), sub.id);
       log.info(`Langganan #${sub.id} dihapus setelah masa tenggang tujuh hari.`);
     } catch (err) { log.error(`Gagal hapus server langganan #${sub.id}: ${err instanceof Error ? err.message : err}`); }

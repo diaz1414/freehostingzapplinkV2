@@ -127,6 +127,7 @@ export function handleGetSettings(): Response {
       ...s,
       pteroApiKeySet: Boolean(apiKey),
       pteroApiKeyHint: apiKey ? `${apiKey.slice(0, 6)}…${apiKey.slice(-4)}` : '',
+      paidLifecycleApiKeySet: Boolean(db.query<{ value: string }, []>("SELECT value FROM settings WHERE key = 'paid_lifecycle_api_key'").get()?.value),
     },
   });
 }
@@ -143,6 +144,7 @@ export async function handlePutSettings(req: Request): Promise<Response> {
   } else {
     delete safe.pteroApiKey;
   }
+  if (typeof safe.paidLifecycleApiKey === 'string') safe.paidLifecycleApiKey = safe.paidLifecycleApiKey.trim().slice(0, 300);
   const next = writeSettings(safe);
   Ptero.invalidateEggCache();
   log.info('Admin memperbarui system settings.');

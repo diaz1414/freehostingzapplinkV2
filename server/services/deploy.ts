@@ -149,6 +149,17 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
 
   // Call Pterodactyl BEFORE the local DB transaction so a failed API call never deducts a slot.
   let created: Ptero.PteroServerAttributes;
+  let paidXoinReserved = false;
+  if (input.paidPlan) {
+    withTransaction(() => {
+      const wallet = db.query<{ xoin_balance: number }, [number]>('SELECT xoin_balance FROM users WHERE id = ?').get(user.id);
+      if (!wallet || wallet.xoin_balance < input.paidPlan!.monthlyXoin) {
+        throw Errors.badRequest(`Saldo Xoin tidak cukup. Paket ini membutuhkan ${input.paidPlan!.monthlyXoin} Xoin.`, `Not enough Xoin. This plan costs ${input.paidPlan!.monthlyXoin} Xoin.`, { code: 'INSUFFICIENT_XOIN' });
+      }
+      db.query('UPDATE users SET xoin_balance = xoin_balance - ? WHERE id = ?').run(input.paidPlan!.monthlyXoin, user.id);
+    });
+    paidXoinReserved = true;
+  }
   try {
     created = await Ptero.createServer({
       name: serverName,
@@ -170,6 +181,7 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
       nodeId: alloc.nodeId,
     });
   } catch (err) {
+    if (paidXoinReserved && input.paidPlan) db.query('UPDATE users SET xoin_balance = xoin_balance + ? WHERE id = ?').run(input.paidPlan.monthlyXoin, user.id);
     const detail = err instanceof Ptero.PterodactylError ? err.message : err instanceof Error ? err.message : 'Pterodactyl error';
     log.error(`Gagal membuat server di Pterodactyl: ${detail}`);
     // 422 "The <X> variable field is required." → tell the admin which env var
@@ -194,13 +206,6 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
         throw Errors.forbidden('Slot deploy habis.', 'No deploy slots left.');
       }
       db.query('UPDATE users SET used_slots = used_slots + 1 WHERE id = ?').run(user.id);
-    }
-    if (input.paidPlan) {
-      const wallet = db.query<{ xoin_balance: number }, [number]>('SELECT xoin_balance FROM users WHERE id = ?').get(user.id);
-      if (!wallet || wallet.xoin_balance < input.paidPlan.monthlyXoin) {
-        throw Errors.badRequest(`Saldo Xoin tidak cukup. Paket ini membutuhkan ${input.paidPlan.monthlyXoin} Xoin.`, `Not enough Xoin. This plan costs ${input.paidPlan.monthlyXoin} Xoin.`, { code: 'INSUFFICIENT_XOIN' });
-      }
-      db.query('UPDATE users SET xoin_balance = xoin_balance - ? WHERE id = ?').run(input.paidPlan.monthlyXoin, user.id);
     }
     const res = db
       .query(

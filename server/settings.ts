@@ -71,6 +71,7 @@ export interface AdminSettingsInput {
   xoinPerTenThousand?: number;
   paidPackagesJson?: string;
   paidNodeId?: number;
+  paidLifecycleApiKey?: string;
 }
 
 function clampInt(n: unknown, min: number, max: number, fallback: number): number {
@@ -117,6 +118,7 @@ export function writeSettings(patch: AdminSettingsInput): PublicSettings {
       }
     } catch { /* Ignore invalid package JSON; keep the saved catalog. */ }
   }
+  if (patch.paidLifecycleApiKey !== undefined && patch.paidLifecycleApiKey.trim()) setSetting(SETTING_KEYS.paidLifecycleApiKey, patch.paidLifecycleApiKey.trim());
   return readPublicSettings();
 }
 

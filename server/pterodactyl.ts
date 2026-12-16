@@ -8,16 +8,15 @@ const log = createLogger('pterodactyl');
 /**
  * Pterodactyl PLTA Reseller client.
  *
- * Supported (reseller-scoped) endpoints ONLY:
+ * Supported endpoints:
  *   POST /api/application/users
  *   GET  /api/application/nodes
  *   GET  /api/application/nodes/{id}/allocations
  *   GET  /api/application/nests/{nestId}/eggs
  *   GET  /api/application/nests/{nestId}/eggs/{eggId}
  *   POST /api/application/servers
- *
- * We intentionally do NOT call server list / power / delete endpoints because
- * the reseller key lacks those permissions.
+ *   POST /api/application/servers/{id}/suspend|unsuspend (subscription lifecycle key)
+ *   DELETE /api/application/servers/{id} (subscription lifecycle key)
  */
 
 export class PterodactylError extends Error {
@@ -48,8 +47,9 @@ export function isPteroConfigured(): boolean {
   return Boolean(c.panelUrl && c.apiKey);
 }
 
-async function request<T>(method: string, pathname: string, body?: unknown, timeoutMs = 20_000): Promise<T> {
-  const { panelUrl, apiKey } = getPteroConfig();
+async function request<T>(method: string, pathname: string, body?: unknown, timeoutMs = 20_000, apiKeyOverride?: string): Promise<T> {
+  const { panelUrl, apiKey: configuredKey } = getPteroConfig();
+  const apiKey = apiKeyOverride || configuredKey;
   if (!panelUrl || !apiKey) {
     throw new PterodactylError('Pterodactyl panel belum dikonfigurasi.', 503, { code: 'NOT_CONFIGURED' });
   }
@@ -488,16 +488,16 @@ export async function createServer(input: CreateServerInput): Promise<PteroServe
 }
 
 /** Server lifecycle operations used by paid subscription expiry/renewal. */
-export async function suspendServer(serverId: number): Promise<void> {
-  await request('POST', `/servers/${serverId}/suspend`, {});
+export async function suspendServer(serverId: number, apiKey?: string): Promise<void> {
+  await request('POST', `/servers/${serverId}/suspend`, {}, 20_000, apiKey);
 }
 
-export async function unsuspendServer(serverId: number): Promise<void> {
-  await request('POST', `/servers/${serverId}/unsuspend`, {});
+export async function unsuspendServer(serverId: number, apiKey?: string): Promise<void> {
+  await request('POST', `/servers/${serverId}/unsuspend`, {}, 20_000, apiKey);
 }
 
-export async function deleteServer(serverId: number): Promise<void> {
-  await request('DELETE', `/servers/${serverId}`);
+export async function deleteServer(serverId: number, apiKey?: string): Promise<void> {
+  await request('DELETE', `/servers/${serverId}`, undefined, 20_000, apiKey);
 }
 
 /** Helper: paginate through any list endpoint. */

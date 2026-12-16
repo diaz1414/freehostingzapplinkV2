@@ -160,7 +160,7 @@ function OverviewTab({ onJump }: { onJump: (tab: TabKey) => void }) {
 
       <p className="flex items-start gap-2 text-[11px] leading-relaxed text-ink-dim">
         <Activity size={13} className="mt-0.5 shrink-0" />
-        Pterodactyl integration scope: create users, read nodes/allocations/eggs, create servers. No server listing, power control, or deletion via API — server history is stored in our database.
+        Paid server expiry uses the configured lifecycle key to suspend, unsuspend, and delete subscription servers. That key must have those Pterodactyl permissions; free server management remains unchanged.
       </p>
     </div>
   );

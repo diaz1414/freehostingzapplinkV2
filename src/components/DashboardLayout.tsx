@@ -103,12 +103,27 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
+  const [dueSubscriptions, setDueSubscriptions] = useState<{ id: number; serverName: string; expiresAt: string; monthlyXoin: number; status: string; suspendedAt: string | null }[]>([]);
   const { openMy, openAdmin } = useTicketNotice();
 
   useEffect(() => {
     setProfileOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    const load = async () => {
+      try {
+        const res = await apiFetch<{ subscriptions: typeof dueSubscriptions }>('/api/dashboard/subscriptions');
+        if (alive) setDueSubscriptions(res.subscriptions.filter((s) => s.status !== 'deleted' && new Date(s.expiresAt).getTime() - Date.now() <= 3 * 86400000));
+      } catch { /* Retry on the next poll. */ }
+    };
+    void load();
+    const timer = window.setInterval(load, 5 * 60 * 1000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [user?.id]);
 
   const navItems = useMemo(() => NAV.filter((n) => !n.adminOnly || user?.role === 'admin'), [user?.role]);
 
@@ -243,6 +258,15 @@ export function DashboardLayout() {
             <button type="button" className="w-full px-3 py-2 text-left text-sm text-danger hover:bg-surface-interactive" onClick={handleLogout}>{t('nav.signout')}</button>
           </div>}
         </header>
+
+        {dueSubscriptions.length > 0 && <div className="mx-auto mt-3 w-full max-w-[1180px] space-y-2 px-3 sm:px-5 lg:px-7">{dueSubscriptions.map((s) => {
+          const leftDays = Math.ceil((new Date(s.expiresAt).getTime() - Date.now()) / 86400000);
+          const grace = s.suspendedAt ? Math.max(0, 7 - Math.floor((Date.now() - new Date(s.suspendedAt).getTime()) / 86400000)) : null;
+          const message = s.suspendedAt
+            ? (lang === 'en' ? `${s.serverName} is suspended. ${grace} grace days remain before deletion.` : `${s.serverName} disuspend. Sisa ${grace} hari sebelum dihapus.`)
+            : (lang === 'en' ? `${s.serverName} expires ${leftDays < 0 ? 'today' : `in ${leftDays} day${leftDays === 1 ? '' : 's'}`}. Renew for ${s.monthlyXoin} Xoin.` : `${s.serverName} jatuh tempo ${leftDays < 0 ? 'hari ini' : `${leftDays} hari lagi`}. Perpanjang ${s.monthlyXoin} Xoin.`);
+          return <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 border border-warning/40 bg-warning/10 px-3 py-2 text-xs"><span>{message}</span><Link to="/dashboard/catalog" className="font-semibold text-accent">{lang === 'en' ? 'Renew' : 'Perpanjang'} →</Link></div>;
+        })}</div>}
 
         {/* Page content — Adsterra gate wraps all dashboard content (non-exempt users) */}
         <main className="mx-auto w-full max-w-[1180px] px-3 py-5 pb-24 sm:px-5 sm:py-7 lg:px-7 lg:pb-7">
