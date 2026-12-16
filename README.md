@@ -5,6 +5,7 @@ Dibangun dengan **Bun** (HTTP + WebSocket), **`bun:sqlite`** (WAL mode), dan **R
 
 ```
 freehostingzapplink/
+├─ index.ts                           # entry launcher untuk panel/hosting (maps SERVER_PORT → PORT)
 ├─ package.json / bun.lock            # Bun runtime + Vite build
 ├─ .env.example                       # semua env (salin ke .env)
 ├─ index.html / vite.config.ts        # SPA + proxy /api, /uploads, /ws → Bun :3001
@@ -39,17 +40,35 @@ Copy-Item .env.example .env
 # 2. Instal dependensi
 bun install
 
-# 3a. Mode pengembangan (Vite :5173 + API/WS :3001, proxy /api, /uploads, /ws)
-bun run dev
-#   → buka http://localhost:5173  (di terminal lain: bun run dev:server)
+# 3a. Mode pengembangan — BUTUH DUA PROSES (Vite :5173 + API/WS :3001)
+#     Vite mem-proxy /api, /uploads, /ws → http://localhost:3001.
+#     Kalau hanya `bun run dev` yang jalan, proxy akan ECONNREFUSED.
+bun run dev:server     # terminal 1 — backend Bun (wajib)
+bun run dev            # terminal 2 — Vite → buka http://localhost:5173
+#     atau satu perintah: bun run dev:all
 
 # 3b. Mode produksi (satu port :3001, menyajikan dist/ + API + WS)
 bun run build
-bun run start
-#   → buka http://localhost:3001
+bun run start          # (Unix)  → http://localhost:3001
+bun run start:win      # (Windows PowerShell) — versi tanpa NODE_ENV=...
 ```
 
-- Di Windows PowerShell, `bun run start` memakai `NODE_ENV=production` (sintaks shell Unix). Gunakan `bun run start:win` atau langsung `bun server/index.ts`.
+- Di Windows PowerShell, gunakan `bun run start:win` (atau `bun index.ts`).
+- `bun run start` / `start:win` / `start:panel` semuanya menjalankan `bun index.ts` (launcher root).
+
+### Menjalankan di panel hosting / egg "Bun" (Pterodactyl, dsb.)
+
+Entry point-nya **`index.ts` di root** (launcher yang memetakan `SERVER_PORT`/`SERVER_IP` ke `PORT`/`HOST` lalu `import('./server/index.ts')`) — bukan `server/index.ts` langsung, walaupun itu tetap bisa dipakai.
+
+1. Upload folder proyek (tanpa `node_modules/`). Build frontend **di lokal** (panel biasanya tidak punya cukup RAM/Node): `bun install && bun run build`, lalu ikut unggah folder `dist/`.
+2. Di panel: `bun install --production` (atau unggah `node_modules/` besarnya ±20 MB — `@fontsource` + react + vite tidak bisa dihindari kecuali bundle bundle).
+3. Startup command egg Bun: `bun index.ts` (atau `bun run start`).
+   - Panel menyuntikkan `SERVER_PORT` + `SERVER_IP`. Launcher `index.ts` memaksa `PORT=process.env.SERVER_PORT`, sehingga `.env` yang berisi `PORT=3001` tidak menimpa port panel.
+   - Server bukan proses `Bun.serve` dengan `hostname`=`SERVER_IP` (biasanya `0.0.0.0`).
+4. Isi `.env` di panel (atau lewat tab Startup Variables): minimal `APP_SECRET` (acak ≥32 karakter), `APP_URL` (URL publik panel), `ADMIN_USERNAME/ADMIN_EMAIL/ADMIN_PASSWORD`. `DATABASE_PATH=./data/zapplink.sqlite` dan `UPLOAD_DIR=./data/uploads` harus berada di volume yang **persistent** (bukan tmpfs). Pterodactyl & Adsterra bisa diisi belakangan dari `/dashboard/admin`.
+5. Pastikan port `SERVER_PORT` di-expose/allocated di egg (biasanya sudah otomatis untuk egg Bun). Healthcheck: `GET /api/health` → `{"ok":true,...}`.
+6. Mode produksi tidak butuh Vite — server sendiri yang menyajikan `dist/` di `/` dan fallback SPA ke `index.html`. Jangan jalankan `bun run dev`/Vite di panel.
+7. Catatan RAM: shader WebGL hero berjalan di browser pengunjung, bukan di server — tidak menambah beban panel.
 - Tipe check: `bun run typecheck`. Reset DB: `bun run db:reset`.
 - **Admin awal** dibuat otomatis dari env `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` (default `admin` / `ChangeMe!Admin123` — **ganti di produksi**).
 - **Laravel-style route server**: `/api/health`, `/api/public/settings`, `/api/public/stats`, `/api/auth/*`, `/api/dashboard/*`, `/api/tickets*`, `/api/uploads`, `/api/admin/*`, WebSocket `/ws/tickets`.
