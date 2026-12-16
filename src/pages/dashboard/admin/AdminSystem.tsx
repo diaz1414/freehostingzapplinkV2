@@ -13,6 +13,7 @@ interface AdminSettingsShape {
   pteroConfigured: boolean;
   pteroApiKeySet: boolean;
   pteroApiKeyHint: string;
+  pteroClientApiKeySet: boolean;
   defaultMemoryMb: number;
   defaultCpuPercent: number;
   defaultDiskMb: number;
@@ -71,6 +72,7 @@ export function AdminSystem() {
   const toast = useToast();
   const [data, setData] = useState<AdminSettingsShape | null>(null);
   const [apiKey, setApiKey] = useState('');
+  const [clientApiKey, setClientApiKey] = useState('');
   const [paidLifecycleApiKey, setPaidLifecycleApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,9 +142,11 @@ export function AdminSystem() {
         paidNodeId: data.paidNodeId,
       };
       if (apiKey.trim()) body.pteroApiKey = apiKey.trim();
+      if (clientApiKey.trim()) body.pteroClientApiKey = clientApiKey.trim();
       if (paidLifecycleApiKey.trim()) body.paidLifecycleApiKey = paidLifecycleApiKey.trim();
       await apiFetch('/api/admin/settings', { method: 'PUT', body });
       setApiKey('');
+      setClientApiKey('');
       setPaidLifecycleApiKey('');
       setSaved(true);
       toast.success(t('dash.admin.system.saved'));
@@ -263,6 +267,11 @@ export function AdminSystem() {
             <p className="mt-1.5 text-[11px] text-ink-dim">
               {data.pteroApiKeySet ? t('dash.admin.system.api_key_set', { hint: data.pteroApiKeyHint }) : t('dash.admin.system.api_key_empty')}
             </p>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="field-label" htmlFor="ptero-client-key">{lang === 'en' ? 'Owner / root admin Client API key (PTLC)' : 'Client API key akun owner / root admin (PTLC)'}</label>
+            <input id="ptero-client-key" type="password" className="input font-mono text-xs" autoComplete="new-password" spellCheck={false} value={clientApiKey} onChange={(e) => setClientApiKey(e.target.value)} placeholder={data.pteroClientApiKeySet ? (lang === 'en' ? 'Key saved — leave blank to keep it' : 'Key tersimpan — kosongkan untuk tetap memakai') : 'ptlc_…'} />
+            <p className="mt-1.5 text-[11px] leading-relaxed text-ink-dim">{lang === 'en' ? 'Used for start, stop, and reinstall controls on every Zapplink server. The key is checked as a root admin and encrypted at rest.' : 'Dipakai untuk start, stop, dan reinstall semua server Zapplink. Key diverifikasi sebagai root admin dan dienkripsi saat disimpan.'} {data.pteroClientUrl && <a className="text-accent underline" href={`${data.pteroClientUrl.replace(/\/+$/, '')}/account/api`} target="_blank" rel="noopener noreferrer">{lang === 'en' ? 'Open Pterodactyl API credentials' : 'Buka API Credentials Pterodactyl'}</a>}</p>
           </div>
         </div>
 

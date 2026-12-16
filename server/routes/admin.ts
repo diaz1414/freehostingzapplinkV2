@@ -128,6 +128,7 @@ export function handleGetSettings(): Response {
       pteroApiKeySet: Boolean(apiKey),
       pteroApiKeyHint: apiKey ? `${apiKey.slice(0, 6)}…${apiKey.slice(-4)}` : '',
       paidLifecycleApiKeySet: Boolean(db.query<{ value: string }, []>("SELECT value FROM settings WHERE key = 'paid_lifecycle_api_key'").get()?.value),
+      pteroClientApiKeySet: Boolean(db.query<{ value: string }, []>("SELECT value FROM settings WHERE key = 'ptero_client_api_key'").get()?.value),
     },
   });
 }
@@ -143,6 +144,13 @@ export async function handlePutSettings(req: Request): Promise<Response> {
     safe.pteroApiKey = safe.pteroApiKey.trim();
   } else {
     delete safe.pteroApiKey;
+  }
+  if (typeof safe.pteroClientApiKey === 'string' && safe.pteroClientApiKey.trim()) {
+    safe.pteroClientApiKey = safe.pteroClientApiKey.trim().slice(0, 300);
+    try { await Ptero.validateRootClientApiKey(safe.pteroClientApiKey); }
+    catch (err) { throw Errors.badRequest(`Client API key owner/admin tidak valid: ${err instanceof Error ? err.message : err}`, 'The owner/admin Client API key could not be verified.'); }
+  } else {
+    delete safe.pteroClientApiKey;
   }
   if (typeof safe.paidLifecycleApiKey === 'string') safe.paidLifecycleApiKey = safe.paidLifecycleApiKey.trim().slice(0, 300);
   const next = writeSettings(safe);

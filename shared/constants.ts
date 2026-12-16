@@ -28,6 +28,7 @@ export const SETTING_KEYS = {
   pteroPanelUrl: 'ptero_panel_url',
   pteroClientUrl: 'ptero_client_url',
   pteroApiKey: 'ptero_api_key',
+  pteroClientApiKey: 'ptero_client_api_key',
   defaultMemory: 'default_memory_mb',
   defaultCpu: 'default_cpu_percent',
   defaultDisk: 'default_disk_mb',

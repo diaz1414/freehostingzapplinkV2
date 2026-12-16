@@ -1,6 +1,7 @@
 import { discordConfigured } from './config';
 import { getBoolSetting, getIntSetting, getSetting, setSetting } from './db';
 import { SETTING_KEYS, type PublicSettings } from '@shared/constants';
+import { encryptSecret } from './security';
 
 export function readPublicSettings(): PublicSettings {
   const apiKey = getSetting(SETTING_KEYS.pteroApiKey, '');
@@ -47,6 +48,7 @@ export interface AdminSettingsInput {
   pteroClientUrl?: string;
   /** Optional: leave undefined to keep the existing API key untouched. */
   pteroApiKey?: string;
+  pteroClientApiKey?: string;
   defaultMemoryMb?: number;
   defaultCpuPercent?: number;
   defaultDiskMb?: number;
@@ -87,6 +89,7 @@ export function writeSettings(patch: AdminSettingsInput): PublicSettings {
   if (patch.pteroPanelUrl !== undefined) setSetting(SETTING_KEYS.pteroPanelUrl, String(patch.pteroPanelUrl).trim().replace(/\/+$/, ''));
   if (patch.pteroClientUrl !== undefined) setSetting(SETTING_KEYS.pteroClientUrl, String(patch.pteroClientUrl).trim().replace(/\/+$/, ''));
   if (patch.pteroApiKey !== undefined && patch.pteroApiKey.trim() !== '') setSetting(SETTING_KEYS.pteroApiKey, patch.pteroApiKey.trim());
+  if (patch.pteroClientApiKey !== undefined && patch.pteroClientApiKey.trim() !== '') setSetting(SETTING_KEYS.pteroClientApiKey, encryptSecret(patch.pteroClientApiKey.trim()));
   num(SETTING_KEYS.defaultMemory, patch.defaultMemoryMb, 64, 65536, 512);
   num(SETTING_KEYS.defaultCpu, patch.defaultCpuPercent, 10, 1600, 50);
   num(SETTING_KEYS.defaultDisk, patch.defaultDiskMb, 64, 262144, 3072);

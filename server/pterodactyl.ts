@@ -108,10 +108,11 @@ async function clientRequest<T>(apiKey: string, method: string, pathname: string
   return data as T;
 }
 
-export async function validateClientApiKey(apiKey: string, expectedEmail: string): Promise<void> {
-  const result = await clientRequest<{ attributes?: { email?: string } }>(apiKey, 'GET', '/account');
-  const email = result?.attributes?.email?.toLowerCase();
-  if (!email || email !== expectedEmail.toLowerCase()) throw new PterodactylError('Client API key bukan milik akun Pterodactyl ini.', 403);
+export async function validateRootClientApiKey(apiKey: string): Promise<void> {
+  const result = await clientRequest<{ attributes?: { email?: string; admin?: boolean; root_admin?: boolean } }>(apiKey, 'GET', '/account');
+  if (!(result?.attributes?.admin || result?.attributes?.root_admin)) {
+    throw new PterodactylError('Gunakan Client API key akun owner/root admin Pterodactyl.', 403);
+  }
 }
 
 export async function clientPower(identifier: string, apiKey: string, signal: 'start' | 'stop'): Promise<void> {
