@@ -81,10 +81,9 @@ function SidebarLink({ item, onNavigate }: { item: NavDef; onNavigate?: () => vo
       end={item.end}
       onClick={onNavigate}
       className={({ isActive }) =>
-        `flex min-h-[42px] items-center justify-between gap-2 border-l-2 px-3 text-sm font-medium transition-colors ${
-          isActive
-            ? 'border-accent bg-surface-interactive text-ink'
-            : 'border-transparent text-ink-muted hover:bg-surface-interactive/60 hover:text-ink'
+        `flex min-h-[42px] items-center justify-between gap-2 border-l-2 px-3 text-sm font-medium transition-colors ${isActive
+          ? 'border-accent bg-surface-interactive text-ink'
+          : 'border-transparent text-ink-muted hover:bg-surface-interactive/60 hover:text-ink'
         }`
       }
     >
@@ -243,10 +242,9 @@ export function DashboardLayout() {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex min-h-[38px] shrink-0 items-center gap-1.5 border px-3 text-[12px] font-semibold transition-colors ${
-                      isActive
-                        ? 'border-accent bg-accent text-obsidian'
-                        : 'border-border-hairline bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+                    `inline-flex min-h-[38px] shrink-0 items-center gap-1.5 border px-3 text-[12px] font-semibold transition-colors ${isActive
+                      ? 'border-accent bg-accent text-obsidian'
+                      : 'border-border-hairline bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
                     }`
                   }
                 >

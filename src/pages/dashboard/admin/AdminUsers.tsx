@@ -102,9 +102,8 @@ export function AdminUsers() {
             key={f.key}
             type="button"
             onClick={() => setFilter(f.key)}
-            className={`shrink-0 border px-3 py-1.5 text-xs font-semibold transition-colors ${
-              filter === f.key ? 'border-accent bg-accent text-obsidian' : 'border-border-hairline bg-surface text-ink-muted hover:text-ink'
-            }`}
+            className={`shrink-0 border px-3 py-1.5 text-xs font-semibold transition-colors ${filter === f.key ? 'border-accent bg-accent text-obsidian' : 'border-border-hairline bg-surface text-ink-muted hover:text-ink'
+              }`}
           >
             {f.label}
           </button>

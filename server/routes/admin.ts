@@ -380,15 +380,15 @@ export function handleFingerprintLogs(url: URL): Response {
   const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit') || 150)));
   const rows = userId
     ? getDb()
-        .query<Record<string, unknown>, [number, number]>(
-          `SELECT l.*, u.username FROM fingerprint_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.user_id = ? ORDER BY l.id DESC LIMIT ?`,
-        )
-        .all(userId, limit)
+      .query<Record<string, unknown>, [number, number]>(
+        `SELECT l.*, u.username FROM fingerprint_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.user_id = ? ORDER BY l.id DESC LIMIT ?`,
+      )
+      .all(userId, limit)
     : getDb()
-        .query<Record<string, unknown>, [number]>(
-          `SELECT l.*, u.username FROM fingerprint_logs l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT ?`,
-        )
-        .all(limit);
+      .query<Record<string, unknown>, [number]>(
+        `SELECT l.*, u.username FROM fingerprint_logs l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT ?`,
+      )
+      .all(limit);
   const logs: FingerprintLogRow[] = rows.map(mapFingerprintLog);
   return json({ logs });
 }

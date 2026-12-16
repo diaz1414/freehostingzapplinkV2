@@ -172,9 +172,8 @@ export function AdminTickets() {
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`shrink-0 border px-3 py-1.5 text-xs font-semibold transition-colors ${
-              filter === f ? 'border-accent bg-accent text-obsidian' : 'border-border-hairline bg-surface text-ink-muted hover:text-ink'
-            }`}
+            className={`shrink-0 border px-3 py-1.5 text-xs font-semibold transition-colors ${filter === f ? 'border-accent bg-accent text-obsidian' : 'border-border-hairline bg-surface text-ink-muted hover:text-ink'
+              }`}
           >
             {f === 'all' ? t('dash.admin.tickets.filter.all') : f === 'open' ? t('dash.admin.tickets.filter.open') : t('dash.admin.tickets.filter.closed')}
           </button>

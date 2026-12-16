@@ -51,8 +51,8 @@ function countRecentUsersByIp(ip: string, hours = 24, excludeUserId?: number | n
   const since = new Date(Date.now() - hours * 3600_000).toISOString().replace('T', ' ').slice(0, 19);
   const row = excludeUserId
     ? getDb().query<{ c: number }, [string, string, number]>(
-        "SELECT COUNT(*) AS c FROM users WHERE last_ip = ? AND created_at >= ? AND id != ?",
-      ).get(ip, since, excludeUserId)
+      "SELECT COUNT(*) AS c FROM users WHERE last_ip = ? AND created_at >= ? AND id != ?",
+    ).get(ip, since, excludeUserId)
     : getDb().query<{ c: number }, [string, string]>("SELECT COUNT(*) AS c FROM users WHERE last_ip = ? AND created_at >= ?").get(ip, since);
   return row?.c ?? 0;
 }

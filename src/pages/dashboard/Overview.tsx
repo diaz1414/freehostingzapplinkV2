@@ -355,15 +355,14 @@ export function OverviewPage() {
               return (
                 <li
                   key={dayNum}
-                  className={`flex flex-col items-center justify-between gap-1.5 border px-0.5 py-2.5 text-center transition-colors ${
-                    isTodayDone
+                  className={`flex flex-col items-center justify-between gap-1.5 border px-0.5 py-2.5 text-center transition-colors ${isTodayDone
                       ? 'border-accent bg-accent text-obsidian'
                       : isDone
                         ? 'border-accent/40 bg-accent-soft text-accent'
                         : isTodayTarget
                           ? 'border-ink bg-surface-interactive text-ink'
                           : 'border-border-hairline bg-obsidian text-ink-dim'
-                  }`}
+                    }`}
                 >
                   <span className="text-[9px] font-semibold uppercase tracking-[0.1em]">{t('dash.daily.day', { n: dayNum }).replace('Hari ', '').replace('Day ', 'D')}</span>
                   <span className="flex h-6 w-6 items-center justify-center">

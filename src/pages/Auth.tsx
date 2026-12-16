@@ -200,9 +200,8 @@ export function AuthPage() {
             {discordMessage && (
               <div
                 role="alert"
-                className={`mt-4 flex items-start gap-2 border p-3 text-xs leading-relaxed ${
-                  discordMessage.kind === 'warn' ? 'border-warning/35 bg-warning-soft text-warning' : 'border-danger/35 bg-danger-soft text-danger'
-                }`}
+                className={`mt-4 flex items-start gap-2 border p-3 text-xs leading-relaxed ${discordMessage.kind === 'warn' ? 'border-warning/35 bg-warning-soft text-warning' : 'border-danger/35 bg-danger-soft text-danger'
+                  }`}
               >
                 <TriangleAlert size={15} className="mt-0.5 shrink-0" />
                 <span className="text-ink">{discordMessage.text}</span>

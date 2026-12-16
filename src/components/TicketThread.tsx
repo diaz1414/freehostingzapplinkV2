@@ -46,13 +46,12 @@ export function TicketThread({
               <span className="tabular normal-case tracking-normal">{formatDate(m.createdAt)} · {formatTime(m.createdAt)}</span>
             </div>
             <div
-              className={`max-w-[88%] border px-3.5 py-2.5 text-sm leading-relaxed ${
-                fromAdmin
+              className={`max-w-[88%] border px-3.5 py-2.5 text-sm leading-relaxed ${fromAdmin
                   ? 'border-accent/35 bg-accent-soft text-ink'
                   : mine
                     ? 'border-border-strong bg-surface-raised text-ink'
                     : 'border-border-hairline bg-surface text-ink'
-              }`}
+                }`}
             >
               <p className="whitespace-pre-wrap break-words">{m.body}</p>
               {m.attachments.length > 0 && (

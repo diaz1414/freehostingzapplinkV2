@@ -23,9 +23,8 @@ export function LangSwitcher({ variant = 'compact', className = '' }: { variant?
               role="radio"
               aria-checked={active}
               onClick={() => pick(l)}
-              className={`flex min-h-[52px] items-center justify-between border px-4 text-left transition-colors ${
-                active ? 'border-accent bg-accent-soft text-ink' : 'border-border-strong bg-obsidian text-ink-muted hover:border-[#3f3f48] hover:text-ink'
-              }`}
+              className={`flex min-h-[52px] items-center justify-between border px-4 text-left transition-colors ${active ? 'border-accent bg-accent-soft text-ink' : 'border-border-strong bg-obsidian text-ink-muted hover:border-[#3f3f48] hover:text-ink'
+                }`}
             >
               <span className="flex flex-col">
                 <span className="text-sm font-semibold">{l === 'id' ? t('dash.settings.language_id') : t('dash.settings.language_en')}</span>

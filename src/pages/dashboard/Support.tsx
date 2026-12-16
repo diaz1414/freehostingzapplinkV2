@@ -133,11 +133,11 @@ export function SupportPage() {
           const updated = list.map((tk) =>
             tk.id === ev.ticketId
               ? {
-                  ...tk,
-                  updatedAt: ev.message!.createdAt,
-                  lastMessagePreview: ev.message!.body,
-                  status: (ev.ticket?.status as Ticket['status']) || tk.status,
-                }
+                ...tk,
+                updatedAt: ev.message!.createdAt,
+                lastMessagePreview: ev.message!.body,
+                status: (ev.ticket?.status as Ticket['status']) || tk.status,
+              }
               : tk,
           );
           return exists ? updated.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)) : [ev.ticket as Ticket, ...updated].filter(Boolean);
