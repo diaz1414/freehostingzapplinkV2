@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout, HERO_REPLAY_EVENT } from '@/components/PublicLayout';
 import { XoinIcon } from '@/components/XoinIcon';
-import { BrandMark } from '@/components/BrandMark';
+import { LogoIcon } from '@/components/BrandMark';
 import { HeroOcean } from '@/components/HeroOcean';
 import { useI18n } from '@/lib/i18n';
 import { useAuth } from '@/lib/auth';
@@ -176,7 +176,7 @@ export function LandingPage() {
 
           <Reveal delay={80}>
             <div className="mt-8 flex flex-col items-center">
-              <BrandMark size={56} className="text-ink" />
+              <LogoIcon size={64} />
             </div>
           </Reveal>
 

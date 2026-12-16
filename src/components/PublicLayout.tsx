@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, ArrowUpRight } from 'lucide-react';
-import { BrandMark, BrandWordmark } from './BrandMark';
+import { LogoIcon, BrandWordmark, BrandLockup } from './BrandMark';
 import { LangSwitcher } from './LangSwitcher';
 import { useI18n } from '@/lib/i18n';
 import { useAuth } from '@/lib/auth';
@@ -79,7 +79,7 @@ export function PublicHeader() {
     >
       <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link to="/" onClick={handleLogoClick} className="flex items-center gap-2.5 shrink-0" aria-label={t('brand.name')}>
-          <BrandMark size={26} className="text-ink" />
+          <LogoIcon size={34} />
           <BrandWordmark compact />
         </Link>
 
@@ -173,9 +173,9 @@ export function PublicFooter() {
       <div className="mx-auto w-full max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           <div className="max-w-sm">
-            <div className="flex items-center gap-2.5">
-              <BrandMark size={24} className="text-ink" />
-              <BrandWordmark />
+            {/* Full brand lockup (emblem + wordmark) on the dark plate from /public/logo-wordmark.png */}
+            <div className="inline-flex border border-border-hairline bg-surface p-2.5">
+              <BrandLockup height={56} />
             </div>
             <p className="mt-3 text-sm text-ink-muted leading-relaxed">{t('landing.footer.tagline')}</p>
             <p className="mt-2 text-xs text-ink-dim leading-relaxed">{t('landing.footer.free_note')}</p>

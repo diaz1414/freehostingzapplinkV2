@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Gift, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { PublicHeader } from '@/components/PublicLayout';
-import { BrandMark } from '@/components/BrandMark';
+import { LogoIcon } from '@/components/BrandMark';
 import { XoinIcon } from '@/components/XoinIcon';
 import { Spinner } from '@/components/PageState';
 import { useAuth, storeRefCode, safeGetRefCode } from '@/lib/auth';
@@ -172,7 +172,7 @@ export function AuthPage() {
         <div className="relative w-full max-w-[460px]">
           <div className="mb-7 flex flex-col items-center text-center">
             <Link to="/" className="inline-flex items-center gap-2.5" aria-label={t('brand.name')}>
-              <BrandMark size={34} className="text-ink" />
+              <LogoIcon size={44} />
             </Link>
             <h1 className="display-title mt-4 text-2xl text-ink sm:text-[28px]">
               {mode === 'login' ? t('auth.title.login') : t('auth.title.register')}

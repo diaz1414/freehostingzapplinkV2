@@ -14,7 +14,7 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { BrandMark, BrandWordmark } from './BrandMark';
+import { LogoIcon, BrandWordmark } from './BrandMark';
 import { LangSwitcher } from './LangSwitcher';
 import { UserAvatar } from './UserAvatar';
 import { useAuth } from '@/lib/auth';
@@ -121,7 +121,7 @@ export function DashboardLayout() {
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-4 pt-4 pb-4">
-        <BrandMark size={24} className="text-ink" />
+        <LogoIcon size={30} />
         <BrandWordmark compact />
       </div>
 

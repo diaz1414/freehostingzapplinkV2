@@ -1,31 +1,53 @@
-import type { SVGProps } from 'react';
+import type { CSSProperties, ImgHTMLAttributes } from 'react';
 
 /**
- * Brand mark for Free Hosting by Zapplink.
- * A sharp solar-horizon disc with a split horizon line and warp-bolt nod to "Zapplink",
- * echoing the Solare celestial mark while remaining distinct.
+ * Brand assets for Free Hosting by Zapplink.
+ *
+ * Source artwork lives in /public:
+ *  - logo-icon.png      transparent emblem (navbar icon, favicon source)
+ *  - logo-mark.png      emblem on the dark square tile
+ *  - logo-wordmark.png  full lockup "FREE HOSTING BY ZAPPLINK" on the dark tile (footer, OG)
+ *
+ * The earlier solar-horizon SVG mark is kept as `BrandGlyph` for tiny inline
+ * uses where a raster PNG would blur.
  */
-export function BrandMark({ size = 28, className, ...rest }: { size?: number } & SVGProps<SVGSVGElement>) {
+
+export function LogoIcon({ size = 28, className = '', ...rest }: { size?: number; className?: string } & Omit<ImgHTMLAttributes<HTMLImageElement>, 'width' | 'height' | 'src'>) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 40 40"
+    <img
+      src="/logo-icon.png"
+      alt=""
+      aria-hidden="true"
       width={size}
       height={size}
-      fill="none"
-      aria-hidden="true"
-      className={className}
+      draggable={false}
+      className={`select-none object-contain ${className}`}
+      style={{ width: size, height: size }}
       {...rest}
-    >
-      {/* Sun disc */}
-      <circle cx="20" cy="20" r="13.5" stroke="currentColor" strokeWidth="2" />
-      {/* Horizon line cutting the disc */}
-      <rect x="2" y="22.5" width="36" height="2.6" fill="#F97316" />
-      {/* Rising inner arc */}
-      <path d="M9 22.5a11 11 0 0 1 22 0" fill="none" stroke="currentColor" strokeWidth="2" />
-      {/* Center spark */}
-      <path d="M20 8.5v9M16.8 13l3.2-4.5 3.2 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
-    </svg>
+    />
+  );
+}
+
+export function BrandMark({
+  size = 28,
+  className = '',
+  ...rest
+}: { size?: number; className?: string } & Omit<ImgHTMLAttributes<HTMLImageElement>, 'width' | 'height' | 'src'>) {
+  // Emblem on the dark tile — crop/mask edges slightly so the square feels
+  // intentional in tight navbars (matches the dark canvas).
+  const style: CSSProperties = { width: size, height: size, borderRadius: 0 };
+  return (
+    <img
+      src="/logo-mark.png"
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      draggable={false}
+      className={`select-none object-contain ${className}`}
+      style={style}
+      {...rest}
+    />
   );
 }
 
@@ -37,6 +59,35 @@ export function BrandWordmark({ compact = false }: { compact?: boolean }) {
         <span className="hidden sm:inline text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-dim">Free Hosting</span>
       )}
     </span>
+  );
+}
+
+/**
+ * Full raster lockup (emblem + FREE HOSTING BY ZAPPLINK). The source image is a
+ * dark tile — presented inside a hairline frame so it reads as a deliberate
+ * brand plate rather than a stray square.
+ */
+export function BrandLockup({ height = 72, className = '' }: { height?: number; className?: string }) {
+  return (
+    <img
+      src="/logo-wordmark.png"
+      alt="Free Hosting by Zapplink"
+      draggable={false}
+      className={`block select-none object-contain ${className}`}
+      style={{ height }}
+    />
+  );
+}
+
+/** Small inline glyph (legacy solar-horizon mark) for inline uses only. */
+export function BrandGlyph({ size = 24, className }: { size?: number; className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width={size} height={size} fill="none" aria-hidden="true" className={className}>
+      <circle cx="20" cy="20" r="13.5" stroke="currentColor" strokeWidth="2" />
+      <rect x="2" y="22.5" width="36" height="2.6" fill="#F97316" />
+      <path d="M9 22.5a11 11 0 0 1 22 0" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M20 8.5v9M16.8 13l3.2-4.5 3.2 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
+    </svg>
   );
 }
 
