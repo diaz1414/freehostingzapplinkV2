@@ -258,7 +258,7 @@ export const id = {
   'dash.history.col.created': 'Dibuat',
   'dash.history.col.actions': 'Aksi',
   'dash.history.open_panel': 'Buka Panel',
-  'dash.history.note': 'Menghapus server akan menghapusnya dari panel. Jatah deploy gratis dikembalikan setelah server berhasil dihapus.',
+  'dash.history.note': 'Server yang dihapus tidak bisa dipulihkan. Jatah deploy gratis dikembalikan jika penghapusan berhasil.',
   'dash.history.res_memory': 'RAM',
   'dash.history.res_cpu': 'CPU',
   'dash.history.res_disk': 'Disk',

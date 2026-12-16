@@ -259,7 +259,7 @@ export const en: Record<TranslationKey, string> = {
   'dash.history.col.created': 'Created',
   'dash.history.col.actions': 'Actions',
   'dash.history.open_panel': 'Open Panel',
-  'dash.history.note': 'Deleting a server removes it from the panel. Your free deploy slot returns after deletion succeeds.',
+  'dash.history.note': 'Deleted servers cannot be restored. A free deploy slot returns if deletion succeeds.',
   'dash.history.res_memory': 'RAM',
   'dash.history.res_cpu': 'CPU',
   'dash.history.res_disk': 'Disk',
