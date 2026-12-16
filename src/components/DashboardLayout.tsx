@@ -194,11 +194,8 @@ export function DashboardLayout() {
         <header className="sticky top-0 z-30 border-b border-border-hairline bg-obsidian/88 backdrop-blur-xl">
           <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-5 lg:px-7">
             <div className="flex min-w-0 items-center gap-2">
-              <Link to="/dashboard/settings" className="flex items-center gap-2 lg:hidden" aria-label={t('dash.topbar.signed_in_as', { username: user.username })}>
-                <UserAvatar username={user.username} avatarUrl={user.avatarUrl} discordLinked={Boolean(user.discordId)} showDiscordRing size={32} />
-              </Link>
               <Link to="/dashboard/settings" className="flex min-w-0 items-center gap-2" aria-label={t('dash.topbar.signed_in_as', { username: user.username })}>
-                <UserAvatar username={user.username} avatarUrl={user.avatarUrl} discordLinked={Boolean(user.discordId)} showDiscordRing size={32} className="hidden sm:inline-flex" />
+                <UserAvatar username={user.username} avatarUrl={user.avatarUrl} discordLinked={Boolean(user.discordId)} showDiscordRing size={32} />
                 <div className="hidden min-w-0 flex-col sm:flex">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-dim">{t('brand.name')}</span>
                   <span className="truncate text-sm font-semibold text-ink">{user.username}</span>
