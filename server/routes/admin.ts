@@ -53,6 +53,7 @@ export async function handleAdminOverview(): Promise<Response> {
 export async function handlePteroTest(): Promise<Response> {
   const s = readPublicSettings();
   if (!s.pteroConfigured) return json({ ok: false, message: 'Pterodactyl belum dikonfigurasi (Panel URL + API Key).' }, { status: 400 });
+  Ptero.invalidateEggCache();
   const result = await Ptero.testConnection();
   return json(result, { status: result.ok ? 200 : 502 });
 }
@@ -63,6 +64,54 @@ export async function handlePteroNodes(): Promise<Response> {
     return json({ nodes });
   } catch (err) {
     return json({ nodes: [], error: err instanceof Error ? err.message : 'Gagal membaca node' }, { status: 502 });
+  }
+}
+
+/**
+ * GET /api/admin/ptero/egg/:eggId       → auto-detect nest + docker_image + startup + env
+ * GET /api/admin/ptero/egg/:eggId?nest=N → prefer nest N, still falls back to scanning
+ *
+ * Powers the "Auto-detect" button in Admin → Runtime / Egg: the admin types only
+ * the Egg ID and the panel resolves everything Pterodactyl requires at deploy
+ * time (real nest id, a docker image from the egg's docker_images map, the
+ * startup command and default environment variables).
+ */
+export async function handlePteroEggLookup(eggId: number, nestId?: number): Promise<Response> {
+  const s = readPublicSettings();
+  if (!s.pteroConfigured) return json({ ok: false, error: 'Pterodactyl belum dikonfigurasi (Panel URL + API Key).' }, { status: 400 });
+  if (!Number.isInteger(eggId) || eggId <= 0) return json({ ok: false, error: 'Egg ID harus bilangan bulat positif.' }, { status: 400 });
+  try {
+    const lookup = await Ptero.findEggAuto(eggId, nestId && Number.isInteger(nestId) && nestId > 0 ? nestId : undefined);
+    if (!lookup) {
+      return json({ ok: false, error: `Egg ${eggId} tidak ditemukan di nest mana pun.` }, { status: 404 });
+    }
+    const { egg, nestId: realNestId, nestWasAutoDiscovered } = lookup;
+    return json({
+      ok: true,
+      eggId: egg.id,
+      name: egg.name,
+      nestId: realNestId,
+      nestWasAutoDiscovered,
+      dockerImage: Ptero.eggDockerImage(egg),
+      dockerImages: egg.docker_images || (egg.docker_image ? { [egg.docker_image]: egg.docker_image } : {}),
+      startup: egg.startup || '',
+      description: egg.description || '',
+      environment: Ptero.eggDefaultEnvironment(egg),
+    });
+  } catch (err) {
+    return json({ ok: false, error: err instanceof Error ? err.message : 'Gagal membaca egg' }, { status: 502 });
+  }
+}
+
+/** GET /api/admin/ptero/nests → list nests (for the admin UI helper). */
+export async function handlePteroNests(): Promise<Response> {
+  const s = readPublicSettings();
+  if (!s.pteroConfigured) return json({ nests: [], error: 'Pterodactyl belum dikonfigurasi.' }, { status: 400 });
+  try {
+    const nests = await Ptero.listNests();
+    return json({ nests });
+  } catch (err) {
+    return json({ nests: [], error: err instanceof Error ? err.message : 'Gagal membaca nest' }, { status: 502 });
   }
 }
 
@@ -95,6 +144,7 @@ export async function handlePutSettings(req: Request): Promise<Response> {
     delete safe.pteroApiKey;
   }
   const next = writeSettings(safe);
+  Ptero.invalidateEggCache();
   log.info('Admin memperbarui system settings.');
   return json({ settings: next });
 }
@@ -177,8 +227,12 @@ function validateEggBody(b: EggBody): { label: string; egg: number; nest: number
   const egg = Number(b.pteroEggId);
   const nest = Number(b.pteroNestId);
   if (!Number.isInteger(egg) || egg <= 0) throw Errors.badRequest('Pterodactyl Egg ID harus angka positif.', 'Pterodactyl Egg ID must be a positive number.');
-  if (!Number.isInteger(nest) || nest <= 0) throw Errors.badRequest('Pterodactyl Nest ID harus angka positif.', 'Pterodactyl Nest ID must be a positive number.');
-  return { label, egg, nest };
+  // Nest boleh 0 / kosong — artinya "deteksi otomatis dari Egg ID" saat deploy
+  // (findEggAuto menelusuri semua nest) atau lewat tombol Auto-detect di admin.
+  if (b.pteroNestId !== undefined && b.pteroNestId !== null && String(b.pteroNestId) !== '' && (!Number.isInteger(nest) || nest < 0)) {
+    throw Errors.badRequest('Pterodactyl Nest ID harus angka 0 (auto) atau positif.', 'Pterodactyl Nest ID must be 0 (auto) or a positive number.');
+  }
+  return { label, egg, nest: Number.isInteger(nest) && nest > 0 ? nest : 0 };
 }
 
 export async function handleCreateEggMapping(req: Request): Promise<Response> {
@@ -201,6 +255,7 @@ export async function handleCreateEggMapping(req: Request): Promise<Response> {
       Number.isFinite(Number(b.sortOrder)) ? Math.trunc(Number(b.sortOrder)) : 0,
     );
   const row = getDb().query<Record<string, unknown>, [number]>('SELECT * FROM egg_mappings WHERE id = ?').get(Number(res.lastInsertRowid))!;
+  Ptero.invalidateEggCache();
   return json({ mapping: mapEggMapping(row) }, { status: 201 });
 }
 
@@ -230,12 +285,14 @@ export async function handleUpdateEggMapping(req: Request, id: number): Promise<
       id,
     );
   const row = getDb().query<Record<string, unknown>, [number]>('SELECT * FROM egg_mappings WHERE id = ?').get(id)!;
+  Ptero.invalidateEggCache();
   return json({ mapping: mapEggMapping(row) });
 }
 
 export function handleDeleteEggMapping(id: number): Response {
   const res = getDb().query('DELETE FROM egg_mappings WHERE id = ?').run(id);
   if (res.changes === 0) throw Errors.notFound('Mapping tidak ditemukan.', 'Mapping not found.');
+  Ptero.invalidateEggCache();
   return json({ ok: true });
 }
 

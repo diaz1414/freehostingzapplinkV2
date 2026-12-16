@@ -31,6 +31,7 @@ import {
   handleReferralClick,
   handleDiscordStart,
   handleDiscordCallback,
+  handleDiscordDisconnect,
   handleMe,
   handleUpdateProfile,
 } from './routes/auth';
@@ -61,6 +62,8 @@ import {
   handleAdminOverview,
   handlePteroTest,
   handlePteroNodes,
+  handlePteroEggLookup,
+  handlePteroNests,
   handleGetSettings,
   handlePutSettings,
   handleListAnnouncements,
@@ -179,6 +182,7 @@ async function handleApi(req: Request, url: URL, server: AppServer): Promise<Res
   if (route === 'auth/me' && method === 'GET') return handleMe(req);
   if (route === 'auth/discord' && method === 'GET') return handleDiscordStart(req);
   if (route === 'auth/discord/callback' && method === 'GET') return handleDiscordCallback(req, server);
+  if (route === 'auth/discord/disconnect' && method === 'POST') return handleDiscordDisconnect(req);
   if (route.startsWith('auth/ref/') && method === 'GET') {
     const code = route.slice('auth/ref/'.length);
     return handleReferralClick(code, req, server);
@@ -246,6 +250,12 @@ async function handleApi(req: Request, url: URL, server: AppServer): Promise<Res
     if (sub === 'overview' && method === 'GET') return handleAdminOverview();
     if (sub === 'ptero/test' && method === 'POST') return handlePteroTest();
     if (sub === 'ptero/nodes' && method === 'GET') return handlePteroNodes();
+    if (sub === 'ptero/nests' && method === 'GET') return handlePteroNests();
+    if (seg[1] === 'ptero' && seg[2] === 'egg' && seg[3] && method === 'GET') {
+      const eggId = intParam(seg[3], 0);
+      const nestIdParam = url.searchParams.get('nest');
+      return handlePteroEggLookup(eggId, nestIdParam ? intParam(nestIdParam, 0) : undefined);
+    }
     if (sub === 'settings' && method === 'GET') return handleGetSettings();
     if (sub === 'settings' && method === 'PUT') return handlePutSettings(req);
 

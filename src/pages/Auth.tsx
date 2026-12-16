@@ -150,10 +150,16 @@ export function AuthPage() {
       const { getDeviceFingerprint } = await import('@/lib/fingerprint');
       const fp = await getDeviceFingerprint();
       const params2 = new URLSearchParams({ fp });
+      // If a session exists, /api/auth/discord turns this into a LINK flow
+      // (returns to Settings); otherwise it signs in / registers as usual.
+      if (user) {
+        params2.set('link', '1');
+        params2.set('return', 'settings');
+      }
       if (referralCode && isValidReferralCode(referralCode.toUpperCase())) params2.set('ref', referralCode.toUpperCase());
       window.location.href = `/api/auth/discord?${params2.toString()}`;
     } catch {
-      window.location.href = '/api/auth/discord';
+      window.location.href = user ? '/api/auth/discord?link=1&return=settings' : '/api/auth/discord';
     }
   };
 

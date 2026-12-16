@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Cpu, Edit3, Plus, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Check, Cpu, Edit3, Plus, Sparkles, Trash2, TriangleAlert, X } from 'lucide-react';
 import { EmptyState, ErrorPanel, Skeleton, Spinner } from '@/components/PageState';
 import { useToast } from '@/components/Toast';
 import { useI18n } from '@/lib/i18n';
@@ -40,6 +40,72 @@ export function AdminEggs() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [detectNote, setDetectNote] = useState<string | null>(null);
+
+  /**
+   * Ask the backend to resolve the Egg ID against the Pterodactyl panel:
+   * finds the real nest, a docker image from the egg's docker_images map and
+   * the startup command — the exact fields Pterodactyl requires when creating
+   * a server. The admin only needs to type the Egg ID.
+   */
+  const autoDetect = async () => {
+    if (!draft) return;
+    const egg = Number(draft.pteroEggId);
+    if (!Number.isInteger(egg) || egg <= 0) {
+      setFormError(lang === 'en' ? 'Enter a positive Egg ID first.' : 'Masukkan Egg ID (bilangan bulat positif) dulu.');
+      return;
+    }
+    setFormError(null);
+    setDetectNote(null);
+    setDetecting(true);
+    try {
+      const nestParam = Number(draft.pteroNestId) > 0 ? `?nest=${Number(draft.pteroNestId)}` : '';
+      const res = await apiFetch<{
+        ok: boolean;
+        eggId: number;
+        name: string;
+        nestId: number;
+        nestWasAutoDiscovered: boolean;
+        dockerImage: string;
+        dockerImages: Record<string, string>;
+        startup: string;
+        description: string;
+        environment: Record<string, string>;
+      }>(`/api/admin/ptero/egg/${egg}${nestParam}`);
+      const imageKeys = Object.values(res.dockerImages || {}).filter(Boolean) as string[];
+      const image = res.dockerImage || imageKeys[0] || '';
+      setDraft((d) =>
+        d
+          ? {
+              ...d,
+              pteroNestId: String(res.nestId),
+              dockerImage: image,
+              startupCmd: res.startup || d.startupCmd,
+              // Suggest the clean label / description from the egg name when empty
+              label: d.label.trim() ? d.label : res.name,
+              descriptionId: d.descriptionId.trim() ? d.descriptionId : res.description ? res.description.slice(0, 300) : '',
+              descriptionEn: d.descriptionEn.trim() ? d.descriptionEn : res.description ? res.description.slice(0, 300) : '',
+            }
+          : d,
+      );
+      const auto = res.nestWasAutoDiscovered;
+      setDetectNote(
+        lang === 'en'
+          ? `Detected "${res.name}" → nest ${res.nestId}${auto ? ' (auto)' : ''}${image ? ` · image ${image}` : ''}${res.startup ? ` · startup set` : ''}`
+          : `Terdeteksi "${res.name}" → nest ${res.nestId}${auto ? ' (otomatis)' : ''}${image ? ` · image ${image}` : ''}${res.startup ? ' · startup terisi' : ''}`,
+      );
+      toast.success(
+        lang === 'en'
+          ? `Egg ${res.eggId} resolved (nest ${res.nestId}, image & startup filled).`
+          : `Egg ${res.eggId} berhasil dideteksi (nest ${res.nestId}, image & startup terisi).`,
+      );
+    } catch (err) {
+      setFormError(errorMessage(err, lang));
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -60,13 +126,18 @@ export function AdminEggs() {
     if (!draft) return;
     setFormError(null);
     const egg = Number(draft.pteroEggId);
-    const nest = Number(draft.pteroNestId);
+    const nestRaw = draft.pteroNestId.trim();
+    const nest = nestRaw === '' ? 0 : Number(nestRaw);
     if (draft.label.trim().length < 2) {
       setFormError(lang === 'en' ? 'Clean label must be at least 2 characters.' : 'Label bersih minimal 2 karakter.');
       return;
     }
-    if (!Number.isInteger(egg) || egg <= 0 || !Number.isInteger(nest) || nest <= 0) {
-      setFormError(lang === 'en' ? 'Egg ID and Nest ID must be positive integers.' : 'Egg ID dan Nest ID harus bilangan bulat positif.');
+    if (!Number.isInteger(egg) || egg <= 0) {
+      setFormError(lang === 'en' ? 'Egg ID must be a positive integer.' : 'Egg ID harus bilangan bulat positif.');
+      return;
+    }
+    if (!Number.isInteger(nest) || nest < 0) {
+      setFormError(lang === 'en' ? 'Nest ID must be 0 (auto) or a positive integer.' : 'Nest ID harus 0 (auto) atau bilangan bulat positif.');
       return;
     }
     setBusy(true);
@@ -133,10 +204,25 @@ export function AdminEggs() {
 
       {draft && (
         <form onSubmit={save} className="surface space-y-4 border-accent/40 p-5" noValidate>
-          <div className="flex items-center gap-2">
-            <Cpu size={16} className="text-accent" />
-            <p className="text-sm font-semibold text-ink">{draft.id ? `${t('common.edit')} #${draft.id}` : t('dash.admin.eggs.new')}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cpu size={16} className="text-accent" />
+              <p className="text-sm font-semibold text-ink">{draft.id ? `${t('common.edit')} #${draft.id}` : t('dash.admin.eggs.new')}</p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-subtle btn-sm"
+              onClick={autoDetect}
+              disabled={detecting || busy || !draft.pteroEggId.trim()}
+              title={t('dash.admin.eggs.auto_hint')}
+            >
+              {detecting ? <Spinner size={14} /> : <Sparkles size={14} />}
+              {detecting ? t('dash.admin.eggs.detecting') : t('dash.admin.eggs.auto_detect')}
+            </button>
           </div>
+          {detectNote && (
+            <p className="border border-success/35 bg-success-soft p-3 text-xs leading-relaxed text-ink">{detectNote}</p>
+          )}
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className="field-label" htmlFor="egg-label">{t('dash.admin.eggs.label')} ({t('dash.admin.eggs.label_visible')})</label>
@@ -147,8 +233,8 @@ export function AdminEggs() {
               <input id="egg-eggid" type="number" min={1} className="input tabular" value={draft.pteroEggId} onChange={(e) => setDraft({ ...draft, pteroEggId: e.target.value })} />
             </div>
             <div>
-              <label className="field-label" htmlFor="egg-nestid">{t('dash.admin.eggs.nest_id')}</label>
-              <input id="egg-nestid" type="number" min={1} className="input tabular" value={draft.pteroNestId} onChange={(e) => setDraft({ ...draft, pteroNestId: e.target.value })} />
+              <label className="field-label" htmlFor="egg-nestid">{t('dash.admin.eggs.nest_id')} <span className="normal-case tracking-normal text-ink-dim">(0 = auto)</span></label>
+              <input id="egg-nestid" type="number" min={0} className="input tabular" placeholder="0" value={draft.pteroNestId} onChange={(e) => setDraft({ ...draft, pteroNestId: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
               <label className="field-label" htmlFor="egg-docker">{t('dash.admin.eggs.docker')}</label>
@@ -214,7 +300,7 @@ export function AdminEggs() {
                     <p className="mt-0.5 line-clamp-2 text-xs text-ink-dim">{lang === 'en' ? m.descriptionEn || m.descriptionId : m.descriptionId || m.descriptionEn}</p>
                   </td>
                   <td className="tabular px-4 py-3 font-mono text-xs text-ink-muted">
-                    egg {m.pteroEggId} · nest {m.pteroNestId}
+                    egg {m.pteroEggId} · nest {m.pteroNestId > 0 ? m.pteroNestId : 'auto'}
                   </td>
                   <td className="px-4 py-3 font-mono text-[11px] text-ink-dim">
                     <p className="max-w-[200px] truncate">{m.dockerImage || '—'}</p>

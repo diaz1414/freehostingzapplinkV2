@@ -8,7 +8,6 @@ import {
   logFingerprint,
 } from '../services/antiFarming';
 import { registerUser } from '../services/registration';
-import type { UserRow } from '../auth';
 import {
   Errors,
   json,
@@ -24,7 +23,9 @@ import {
   findUserByDiscordId,
   findUserByUsername,
   refCodeFromRequest,
+  sessionUserFromRequest,
   toSessionUser,
+  type UserRow,
 } from '../auth';
 import { hashPassword, verifyPassword, makeSessionToken, sessionCookie } from '../security';
 import { validateEmail, validatePassword, validateUsername } from '@shared/validation';
@@ -177,7 +178,14 @@ export function handleDiscordStart(req: Request): Response {
     return Response.redirect(target.toString(), 302);
   }
   const state = crypto.randomUUID().replace(/-/g, '');
+  // If the visitor is signed in, the connect flow will LINK the Discord account
+  // to the current user and return to /dashboard/settings instead of signing
+  // them in as a different account.
+  const signedIn = Boolean(sessionUserFromRequest(req));
+  const link = url.searchParams.get('link') === '1';
   const stateCookie = `zpl_discord_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`;
+  const linkCookie = link || signedIn ? `; zpl_discord_link=${link ? '1' : '0'}; Path=/; SameSite=Lax; Max-Age=600` : '';
+  const returnTo = url.searchParams.get('return') === 'settings' ? '/dashboard/settings' : '/dashboard';
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -188,6 +196,7 @@ export function handleDiscordStart(req: Request): Response {
   });
   const headers = new Headers();
   headers.append('Set-Cookie', stateCookie);
+  if (linkCookie) headers.append('Set-Cookie', `zpl_discord_return=${encodeURIComponent(returnTo)}; Path=/; SameSite=Lax; Max-Age=600`);
   headers.set('Location', `https://discord.com/oauth2/authorize?${params.toString()}`);
   return new Response(null, { status: 302, headers });
 }
@@ -196,10 +205,21 @@ export function handleDiscordStart(req: Request): Response {
 export async function handleDiscordCallback(req: Request, server?: AppServer): Promise<Response> {
   const url = new URL(req.url);
   const appBase = process.env.APP_URL || url.origin;
+  const cookieHeader = req.headers.get('cookie') || '';
+  // When the flow was started from the dashboard (signed in / link=1), the
+  // callback links Discord to the CURRENT user and lands back on Settings.
+  const isLinkFlow = /(?:^|;\s*)zpl_discord_link=(?:1|0)(?:;|$)/.test(cookieHeader) && Boolean(sessionUserFromRequest(req));
+  const returnCookie = /(?:^|;\s*)zpl_discord_return=([^;]+)/.exec(cookieHeader);
+  const returnTo = returnCookie ? decodeURIComponent(returnCookie[1]) : '/dashboard';
   const back = (params: Record<string, string>) => {
-    const target = new URL('/auth', appBase);
+    const target = new URL(isLinkFlow ? '/dashboard/settings' : '/auth', appBase);
     for (const [k, v] of Object.entries(params)) target.searchParams.set(k, v);
     return Response.redirect(target.toString(), 302);
+  };
+  const clearStateCookies = (headers: Headers) => {
+    headers.append('Set-Cookie', `zpl_discord_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+    headers.append('Set-Cookie', `zpl_discord_link=; Path=/; SameSite=Lax; Max-Age=0`);
+    headers.append('Set-Cookie', `zpl_discord_return=; Path=/; SameSite=Lax; Max-Age=0`);
   };
 
   const err = url.searchParams.get('error');
@@ -214,7 +234,6 @@ export async function handleDiscordCallback(req: Request, server?: AppServer): P
   if (!code) return back({ discord: 'error', reason: 'missing_code' });
 
   // Validate state (cookie set by handleDiscordStart)
-  const cookieHeader = req.headers.get('cookie') || '';
   const stateMatch = /zpl_discord_state=([^;]+)/.exec(cookieHeader);
   if (!state || !stateMatch || stateMatch[1] !== state) {
     return back({ discord: 'error', reason: 'state_mismatch' });
@@ -257,6 +276,22 @@ export async function handleDiscordCallback(req: Request, server?: AppServer): P
   const ip = getClientIp(req, server);
   const fp = clientFingerprintHash(url.searchParams.get('fp') || null);
   const db = getDb();
+
+  // ── Link flow: a signed-in user is connecting Discord from Settings ──
+  if (isLinkFlow) {
+    const current = sessionUserFromRequest(req);
+    if (!current) return back({ discord: 'error', reason: 'session_lost' });
+    const taken = findUserByDiscordId(discordId);
+    if (taken && taken.id !== current.id) {
+      return back({ discord: 'error', reason: 'discord_already_linked' });
+    }
+    db.query('UPDATE users SET discord_id = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?').run(discordId, avatarUrl, current.id);
+    logFingerprint({ userId: current.id, eventType: 'discord_login', ip, fingerprint: fp, riskScore: 0, notes: 'discord connected from settings' });
+    const headers = new Headers();
+    clearStateCookies(headers);
+    headers.set('Location', `${new URL(returnTo.startsWith('/') ? returnTo : '/dashboard/settings', appBase).toString()}?discord=linked`);
+    return new Response(null, { status: 302, headers });
+  }
 
   let user = findUserByDiscordId(discordId);
   if (!user) {
@@ -313,24 +348,50 @@ export async function handleDiscordCallback(req: Request, server?: AppServer): P
   const headers = new Headers();
   headers.append('Set-Cookie', sessionCookie(token));
   headers.append('Set-Cookie', clearRefCookie());
-  headers.append('Set-Cookie', `zpl_discord_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
-  const target = new URL('/dashboard', appBase).toString();
+  clearStateCookies(headers);
+  const target = new URL(returnTo.startsWith('/') ? returnTo : '/dashboard', appBase).toString();
   headers.set('Location', target);
   return new Response(null, { status: 302, headers });
 }
 
 export async function handleMe(req: Request): Promise<Response> {
-  const { sessionUserFromRequest } = await import('../auth');
   const row = sessionUserFromRequest(req);
   if (!row) return json({ user: null }, { status: 200 });
   return json({ user: toSessionUser(row) });
 }
 
+/** POST /api/auth/discord/disconnect — unlink the Discord account from the current user. */
+export async function handleDiscordDisconnect(req: Request): Promise<Response> {
+  const user = sessionUserFromRequest(req);
+  if (!user) throw Errors.unauthorized();
+  getDb().query('UPDATE users SET discord_id = NULL WHERE id = ?').run(user.id);
+  const fresh = getDb().query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(user.id);
+  return json({ user: fresh ? toSessionUser(fresh) : null });
+}
+
+/** PATCH /api/dashboard/profile — language, password, avatar URL (validated). */
 export async function handleUpdateProfile(req: Request, user: UserRow): Promise<Response> {
-  const body = await readJson<{ language?: 'id' | 'en'; password?: string; currentPassword?: string }>(req);
+  const body = await readJson<{ language?: 'id' | 'en'; password?: string; currentPassword?: string; avatarUrl?: string | null; useDiscordAvatar?: boolean }>(req);
   const db = getDb();
   if (body.language === 'id' || body.language === 'en') {
     db.query('UPDATE users SET language = ? WHERE id = ?').run(body.language, user.id);
+  }
+  if (body.avatarUrl !== undefined) {
+    const raw = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : '';
+    if (raw === '' || body.useDiscordAvatar) {
+      db.query('UPDATE users SET avatar_url = ? WHERE id = ?').run(null, user.id);
+    } else {
+      // Only http(s) URLs are stored; data: URLs are never persisted (XSS / size).
+      let ok = false;
+      try {
+        const u = new URL(raw);
+        ok = u.protocol === 'https:' || u.protocol === 'http:';
+      } catch {
+        ok = false;
+      }
+      if (!ok || raw.length > 500) throw Errors.badRequest('URL avatar tidak valid (harus http/https).', 'Invalid avatar URL (must be http/https).', { field: 'avatarUrl' });
+      db.query('UPDATE users SET avatar_url = ? WHERE id = ?').run(raw, user.id);
+    }
   }
   let tokenBump: number | null = null;
   if (body.password) {

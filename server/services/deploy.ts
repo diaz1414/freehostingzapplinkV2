@@ -68,15 +68,38 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
     pteroUserId = prov.pteroUserId;
   }
 
-  // Fetch egg defaults if admin did not override them.
-  let dockerImage = (eggRow.docker_image as string) || '';
-  let startup = (eggRow.startup_cmd as string) || '';
+  // ── Resolve egg details (required by Pterodactyl: docker_image + startup) ──
+  // Order: admin override on the mapping → auto-discovered egg (real nest) → error
+  // with a clear, actionable message. The egg lookup also yields the egg's default
+  // environment variables, so generic env keys are not sent to non-matching eggs.
+  let dockerImage = ((eggRow.docker_image as string) || '').trim();
+  let startup = ((eggRow.startup_cmd as string) || '').trim();
+  let resolvedNestId = pteroNestId;
+  let eggEnv: Record<string, string> | null = null;
+
   try {
-    const egg = await Ptero.getEgg(pteroNestId, pteroEggId);
-    if (!dockerImage) dockerImage = egg.docker_image;
-    if (!startup) startup = egg.startup;
+    const lookup = await Ptero.findEggAuto(pteroEggId, pteroNestId);
+    if (lookup) {
+      resolvedNestId = lookup.nestId;
+      if (!dockerImage) dockerImage = Ptero.eggDockerImage(lookup.egg);
+      if (!startup) startup = (lookup.egg.startup || '').trim();
+      const defaults = Ptero.eggDefaultEnvironment(lookup.egg);
+      eggEnv = Object.keys(defaults).length > 0 ? defaults : null;
+    }
   } catch (err) {
-    log.warn(`Tidak bisa membaca detail egg ${pteroEggId} (lanjut dengan nilai mapping): ${err instanceof Error ? err.message : err}`);
+    log.warn(`Tidak bisa membaca detail egg ${pteroEggId}: ${err instanceof Error ? err.message : err}`);
+  }
+
+  if (!dockerImage || !startup) {
+    const missing: string[] = [];
+    if (!dockerImage) missing.push('docker_image');
+    if (!startup) missing.push('startup');
+    log.error(`Deploy dibatalkan: egg ${pteroEggId} (nest ${resolvedNestId}) tidak memberi ${missing.join(' & ')}.`);
+    throw Errors.badRequest(
+      `Egg ${pteroEggId} tidak ditemukan di panel atau tidak memiliki ${missing.join(' / ')}. Admin: periksa mapping runtime (Egg ID / Nest ID / Docker Image / Startup Command) di /dashboard/admin → Runtime / Egg.`,
+      `Egg ${pteroEggId} was not found on the panel or has no ${missing.join(' / ')}. Admin: check the runtime mapping (Egg ID / Nest ID / Docker Image / Startup Command) in /dashboard/admin → Runtime / Egg.`,
+      { code: 'EGG_INVALID', field: 'eggMappingId' },
+    );
   }
 
   // Find an unassigned allocation.
@@ -97,10 +120,10 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
       name: serverName,
       userId: pteroUserId,
       eggId: pteroEggId,
-      nestId: pteroNestId,
+      nestId: resolvedNestId,
       dockerImage,
       startup,
-      environment: defaultServerEnvironment(),
+      environment: eggEnv || defaultServerEnvironment(),
       memoryMb: settings.defaultMemoryMb,
       swapMb: settings.defaultSwapMb,
       diskMb: settings.defaultDiskMb,

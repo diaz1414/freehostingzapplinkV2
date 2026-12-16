@@ -129,15 +129,81 @@ export interface PteroAllocation {
   node?: number;
 }
 
+export interface PteroEggVariable {
+  name: string;
+  description?: string;
+  env_variable: string;
+  default_value: string | null;
+  user_viewable?: boolean;
+  user_editable?: boolean;
+  rules?: string;
+}
+
+/**
+ * Shape returned by GET /api/application/nests/{nest}/eggs/{egg} in the real
+ * Pterodactyl Application API. Note: there is NO `docker_image` string field —
+ * the panel returns a `docker_images` map (e.g. `{ "Docker Image": "ghcr.io/..." }`)
+ * and `startup` plus an `relationships.variables` list with the egg's defaults.
+ */
 export interface PteroEgg {
   id: number;
   uuid: string;
   name: string;
   nest: number;
-  docker_image: string;
-  startup: string;
+  author?: string;
   description: string | null;
+  /** Some panels/serializers include this; the official API uses `docker_images`. */
+  docker_image?: string;
+  docker_images?: Record<string, string> | null;
+  startup: string;
   force_outgoing_ip?: boolean;
+  relationships?: {
+    variables?: { object: string; attributes: PteroEggVariable }[];
+  };
+  variables?: PteroEggVariable[];
+}
+
+export interface PteroNest {
+  id: number;
+  uuid?: string;
+  name: string;
+  description?: string | null;
+  egg_count?: number;
+}
+
+/** Pick a docker image from an egg's docker_images map (string field or map). */
+export function eggDockerImage(egg: PteroEgg | null | undefined): string {
+  if (!egg) return '';
+  const direct = typeof egg.docker_image === 'string' ? egg.docker_image.trim() : '';
+  if (direct) return direct;
+  const map = egg.docker_images;
+  if (map && typeof map === 'object') {
+    // Prefer the first entry (Pterodactyl lists the default image first).
+    for (const key of Object.keys(map)) {
+      const val = map[key];
+      if (typeof val === 'string' && val.trim()) return val.trim();
+    }
+  }
+  return '';
+}
+
+/** List all egg variables with default values from the egg object. */
+export function eggVariables(egg: PteroEgg | null | undefined): PteroEggVariable[] {
+  if (!egg) return [];
+  const rel = egg.relationships?.variables;
+  if (Array.isArray(rel)) return rel.map((v) => v.attributes).filter(Boolean) as PteroEggVariable[];
+  if (Array.isArray(egg.variables)) return egg.variables;
+  return [];
+}
+
+/** Build the default environment map (ENV_VAR → default_value) from an egg. */
+export function eggDefaultEnvironment(egg: PteroEgg | null | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const v of eggVariables(egg)) {
+    if (!v || !v.env_variable) continue;
+    out[v.env_variable] = v.default_value != null ? String(v.default_value) : '';
+  }
+  return out;
 }
 
 export interface PteroServerAttributes {
@@ -201,6 +267,97 @@ export async function listNodeAllocations(nodeId: number): Promise<PteroAllocati
 export async function getEgg(nestId: number, eggId: number): Promise<PteroEgg> {
   const res = await request<{ attributes: PteroEgg }>('GET', `/nests/${nestId}/eggs/${eggId}`);
   return res.attributes;
+}
+
+export async function listNests(): Promise<PteroNest[]> {
+  return listAll<PteroNest>('/nests');
+}
+
+export async function listEggs(nestId: number): Promise<PteroEgg[]> {
+  return listAll<PteroEgg>(`/nests/${nestId}/eggs`);
+}
+
+export interface EggLookupResult {
+  egg: PteroEgg;
+  nestId: number;
+  /** True when the configured nestId was wrong and the nest was discovered. */
+  nestWasAutoDiscovered: boolean;
+}
+
+/**
+ * Find an egg and its REAL nest. Tries the configured nest first, then walks
+ * every nest via `GET /nests` + `GET /nests/{id}/eggs`. This is what lets the
+ * admin (or a seed mapping) specify just the Egg ID and have the nest detected
+ * automatically — the panel's egg endpoint requires the correct nest id.
+ *
+ * Results are cached in-memory for 60 seconds (admin settings rarely change);
+ * call `invalidateEggCache()` after editing egg mappings/settings.
+ */
+const eggCache = new Map<string, { at: number; value: EggLookupResult }>();
+const EGG_CACHE_TTL_MS = 60_000;
+
+export function invalidateEggCache(): void {
+  eggCache.clear();
+}
+
+export async function findEggAuto(eggId: number, preferredNestId?: number): Promise<EggLookupResult | null> {
+  const cacheKey = `${eggId}:${preferredNestId ?? ''}`;
+  const hit = eggCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < EGG_CACHE_TTL_MS) return hit.value;
+
+  // 1. Try the preferred nest (fast path).
+  if (preferredNestId && preferredNestId > 0) {
+    try {
+      const egg = await getEgg(preferredNestId, eggId);
+      if (egg && egg.id) {
+        const realNest = typeof egg.nest === 'number' && egg.nest > 0 ? egg.nest : preferredNestId;
+        const value: EggLookupResult = { egg, nestId: realNest, nestWasAutoDiscovered: false };
+        eggCache.set(cacheKey, { at: Date.now(), value });
+        return value;
+      }
+    } catch {
+      // wrong nest, or list-only permissions — fall through to searching nests
+    }
+  }
+
+  // 2. Search every nest.
+  let nests: PteroNest[] = [];
+  try {
+    nests = await listNests();
+  } catch (err) {
+    log.warn(`Tidak bisa membaca daftar nest: ${err instanceof Error ? err.message : err}`);
+  }
+  for (const nest of nests) {
+    if (preferredNestId && nest.id === preferredNestId) continue; // already tried
+    try {
+      const egg = await getEgg(nest.id, eggId);
+      if (egg && egg.id) {
+        const value: EggLookupResult = { egg, nestId: nest.id, nestWasAutoDiscovered: true };
+        eggCache.set(cacheKey, { at: Date.now(), value });
+        log.info(`Egg ${eggId} ditemukan di nest ${nest.id} ("${nest.name}") — nest terdeteksi otomatis.`);
+        return value;
+      }
+    } catch {
+      // not in this nest — keep scanning
+    }
+  }
+
+  // 3. Last resort: scan eggs list per nest (some panels allow list but not single-egg GET).
+  for (const nest of nests) {
+    try {
+      const eggs = await listEggs(nest.id);
+      const found = eggs.find((e) => Number(e.id) === eggId);
+      if (found) {
+        const value: EggLookupResult = { egg: found, nestId: nest.id, nestWasAutoDiscovered: nest.id !== preferredNestId };
+        eggCache.set(cacheKey, { at: Date.now(), value });
+        return value;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return null;
 }
 
 export async function createServer(input: CreateServerInput): Promise<PteroServerAttributes> {

@@ -16,10 +16,10 @@ import {
 } from 'lucide-react';
 import { BrandMark, BrandWordmark } from './BrandMark';
 import { LangSwitcher } from './LangSwitcher';
+import { UserAvatar } from './UserAvatar';
 import { useAuth } from '@/lib/auth';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { apiFetch } from '@/lib/api';
-import { initials } from '@/lib/format';
 import type { Ticket } from '@shared/types';
 import { AdsterraGate } from './AdsterraGate';
 
@@ -126,9 +126,7 @@ export function DashboardLayout() {
       </div>
 
       <div className="mx-4 flex items-center gap-3 border border-border-hairline bg-surface p-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-border-strong bg-surface-raised text-sm font-semibold text-accent">
-          {initials(user.username)}
-        </span>
+        <UserAvatar username={user.username} avatarUrl={user.avatarUrl} discordLinked={Boolean(user.discordId)} showDiscordRing size={40} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-ink">{user.username}</p>
           <p className="truncate text-[11px] text-ink-dim">{user.role === 'admin' ? t('common.admin') : t('common.user')}</p>
@@ -205,10 +203,14 @@ export function DashboardLayout() {
               >
                 <Menu size={18} />
               </button>
-              <div className="hidden min-w-0 flex-col sm:flex">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-dim">{t('brand.name')}</span>
-                <span className="truncate text-sm font-semibold text-ink">{user.username}</span>
-              </div>
+              <Link to="/dashboard/settings" className="flex min-w-0 items-center gap-2" aria-label={t('dash.topbar.signed_in_as', { username: user.username })}>
+                <UserAvatar username={user.username} avatarUrl={user.avatarUrl} discordLinked={Boolean(user.discordId)} showDiscordRing size={32} className="hidden sm:inline-flex" />
+                <div className="hidden min-w-0 flex-col sm:flex">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-dim">{t('brand.name')}</span>
+                  <span className="truncate text-sm font-semibold text-ink">{user.username}</span>
+                </div>
+                <span className="truncate text-sm font-semibold text-ink sm:hidden">{user.username}</span>
+              </Link>
             </div>
 
             <div className="flex items-center gap-2">
