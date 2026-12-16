@@ -494,12 +494,12 @@ export function OverviewPage() {
                     </a>
                   )}
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button type="button" className="btn btn-subtle btn-sm" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={13} />Start</button>
-                    <button type="button" className="btn btn-subtle btn-sm" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={13} />Stop</button>
-                    <button type="button" className="btn btn-subtle btn-sm" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={13} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
+                    <button type="button" className="btn btn-subtle btn-sm" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={13} />Start</button>
+                    <button type="button" className="btn btn-subtle btn-sm" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={13} />Stop</button>
+                    <button type="button" className="btn btn-subtle btn-sm" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={13} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
                     <button type="button" className="btn btn-danger btn-sm" disabled={serverActionId === d.id} onClick={() => void runServerAction(d.id, 'delete')}><Trash2 size={13} />{lang === 'en' ? 'Delete' : 'Hapus'}</button>
                   </div>
-                  {!user?.pteroClientApiKeySet && <Link to="/dashboard/settings" className="mt-2 block text-center text-[11px] text-warning">{lang === 'en' ? 'Connect API key for controls' : 'Hubungkan API key untuk kontrol server'}</Link>}
+                  {!settings?.pteroClientApiKeySet && <p className="mt-2 text-center text-[11px] text-warning">{lang === 'en' ? 'Admin needs to configure the owner API key.' : 'Admin perlu mengatur key owner di Pengaturan Sistem.'}</p>}
                 </li>
               ))}
             </ul>
@@ -538,9 +538,9 @@ export function OverviewPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex flex-wrap justify-end gap-1.5">
-                          <button type="button" className="btn btn-subtle btn-xs" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={12} />Start</button>
-                          <button type="button" className="btn btn-subtle btn-xs" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={12} />Stop</button>
-                          <button type="button" className="btn btn-subtle btn-xs" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={12} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
+                          <button type="button" className="btn btn-subtle btn-xs" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={12} />Start</button>
+                          <button type="button" className="btn btn-subtle btn-xs" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={12} />Stop</button>
+                          <button type="button" className="btn btn-subtle btn-xs" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={12} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
                           <button type="button" className="btn btn-danger btn-xs" disabled={serverActionId === d.id} onClick={() => void runServerAction(d.id, 'delete')}><Trash2 size={12} />{lang === 'en' ? 'Delete' : 'Hapus'}</button>
                           {panelUrl && <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-xs">{t('dash.history.open_panel')}<ArrowUpRight size={12} /></a>}
                         </div>
@@ -555,7 +555,7 @@ export function OverviewPage() {
 
         <div className="flex items-start gap-2 border-t border-border-hairline px-5 py-3 text-[11px] leading-relaxed text-ink-dim sm:px-6">
           <TriangleAlert size={13} className="mt-0.5 shrink-0 text-warning" />
-          <span>{t('dash.history.note')}{!user?.pteroClientApiKeySet && <> · <Link to="/dashboard/settings" className="text-warning">{lang === 'en' ? 'Connect your Client API key for start/stop/reinstall.' : 'Hubungkan Client API key untuk start/stop/install ulang.'}</Link></>}</span>
+          <span>{t('dash.history.note')}{!settings?.pteroClientApiKeySet && <> · <span className="text-warning">{lang === 'en' ? 'Owner API key is not configured by admin; start/stop/reinstall are disabled.' : 'Key API owner belum diatur admin; start/stop/install ulang dinonaktifkan.'}</span></>}</span>
         </div>
       </section>
     </div>

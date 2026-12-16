@@ -10,6 +10,7 @@ export function readPublicSettings(): PublicSettings {
     pteroPanelUrl: panelUrl,
     pteroClientUrl: (getSetting(SETTING_KEYS.pteroClientUrl, '') || panelUrl).replace(/\/+$/, ''),
     pteroConfigured: Boolean(panelUrl && apiKey),
+    pteroClientApiKeySet: Boolean(getSetting(SETTING_KEYS.pteroClientApiKey, '')),
     defaultMemoryMb: getIntSetting(SETTING_KEYS.defaultMemory, 512),
     defaultCpuPercent: getIntSetting(SETTING_KEYS.defaultCpu, 50),
     defaultDiskMb: getIntSetting(SETTING_KEYS.defaultDisk, 3072),

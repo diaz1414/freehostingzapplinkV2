@@ -61,6 +61,7 @@ export interface PublicSettings {
   pteroPanelUrl: string;
   pteroClientUrl: string;
   pteroConfigured: boolean;
+  pteroClientApiKeySet: boolean;
   defaultMemoryMb: number;
   defaultCpuPercent: number;
   defaultDiskMb: number;
