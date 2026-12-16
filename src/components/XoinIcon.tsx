@@ -1,53 +1,49 @@
-import type { SVGProps } from 'react';
+import type { HTMLAttributes } from 'react';
 
 /**
- * <XoinIcon /> — bespoke geometric Xoin coin emblem.
+ * <XoinIcon /> — the Xoin coin emblem.
  *
- * Design: a sharp angular 8-sided coin silhouette with an inner cut-out and
- * a central X / link-bolt motif. No emojis, no generic coin clip-art.
- * Inherits `currentColor` for the outer body unless `accent` is provided.
+ * Uses the brand artwork in /public/logocoin.png (exported to /public/xoin.png
+ * at 128px, plus 64/32 for small sizes). The coin is a circular bronze/amber
+ * medallion with a central angular X and circuit-like engravings — the
+ * signature of the Xoin currency. No emojis, no generic clip-art.
  */
-export interface XoinIconProps extends Omit<SVGProps<SVGSVGElement>, 'color'> {
+export interface XoinIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
   /** Pixel/rem size of the icon (square). */
   size?: number | string;
-  /** When true, uses the warm amber brand accent for the coin face. */
+  /**
+   * Kept for API compatibility with older call sites. The coin artwork is
+   * always full-colour, so this has no visual effect — the icon simply renders
+   * the brand coin.
+   */
   accent?: boolean;
   /** Optional title for accessibility. */
   title?: string;
 }
 
-export function XoinIcon({ size = 20, accent = false, title, className, ...rest }: XoinIconProps) {
-  const face = accent ? '#F97316' : 'currentColor';
-  const cut = accent ? '#09090B' : 'var(--xoin-cut, #09090B)';
+export function XoinIcon({ size = 20, accent: _accent = false, title, className = '', style, ...rest }: XoinIconProps) {
+  const px = typeof size === 'number' ? `${size}px` : size;
+  void _accent;
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 32 32"
-      width={size}
-      height={size}
-      fill="none"
+    <span
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
-      className={className}
+      title={title}
+      className={`inline-block shrink-0 select-none align-middle ${className}`}
+      style={{ width: px, height: px, ...style }}
       {...rest}
     >
-      {title ? <title>{title}</title> : null}
-      {/* Outer angular coin */}
-      <path d="M16 1.5 26.85 5.15 30.5 16 26.85 26.85 16 30.5 5.15 26.85 1.5 16 5.15 5.15Z" fill={face} />
-      {/* Inner bezel cut */}
-      <path d="M16 5.2 24.1 8.0 26.9 16 24.1 24.0 16 26.8 7.9 24.0 5.1 16 7.9 8.0Z" fill={cut} />
-      {/* X / link-bolt motif */}
-      <path
-        d="M11.2 10.6 16 15.6l4.8-5M11.2 21.4 16 16.4l4.8 5"
-        stroke={face}
-        strokeWidth="2.3"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
+      <img
+        src="/xoin.png"
+        alt=""
+        draggable={false}
+        width={128}
+        height={128}
+        className="h-full w-full object-contain"
+        style={{ display: 'block' }}
       />
-      {/* Center bolt diamond */}
-      <rect x="14.5" y="14.5" width="3" height="3" fill={face} transform="rotate(45 16 16)" />
-    </svg>
+    </span>
   );
 }
 
