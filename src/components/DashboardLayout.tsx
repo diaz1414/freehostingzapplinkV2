@@ -1,0 +1,305 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  PlusSquare,
+  Gift,
+  LifeBuoy,
+  Settings,
+  Shield,
+  LogOut,
+  ExternalLink,
+  ArrowRight,
+  TriangleAlert,
+  Menu,
+  X,
+} from 'lucide-react';
+import { BrandMark, BrandWordmark } from './BrandMark';
+import { LangSwitcher } from './LangSwitcher';
+import { useAuth } from '@/lib/auth';
+import { useI18n, type TranslationKey } from '@/lib/i18n';
+import { apiFetch } from '@/lib/api';
+import { initials } from '@/lib/format';
+import type { Ticket } from '@shared/types';
+import { AdsterraGate } from './AdsterraGate';
+
+interface NavDef {
+  to: string;
+  labelKey: TranslationKey;
+  icon: typeof LayoutDashboard;
+  adminOnly?: boolean;
+  end?: boolean;
+}
+
+const NAV: NavDef[] = [
+  { to: '/dashboard', labelKey: 'dash.nav.overview', icon: LayoutDashboard, end: true },
+  { to: '/dashboard/create', labelKey: 'dash.nav.create', icon: PlusSquare },
+  { to: '/dashboard/referral', labelKey: 'dash.nav.referral', icon: Gift },
+  { to: '/dashboard/support', labelKey: 'dash.nav.support', icon: LifeBuoy },
+  { to: '/dashboard/settings', labelKey: 'dash.nav.settings', icon: Settings },
+  { to: '/dashboard/admin', labelKey: 'dash.nav.admin', icon: Shield, adminOnly: true },
+];
+
+function useTicketNotice() {
+  const { user } = useAuth();
+  const [openMy, setOpenMy] = useState(0);
+  const [openAdmin, setOpenAdmin] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    const poll = async () => {
+      try {
+        if (user.role === 'admin') {
+          const res = await apiFetch<{ tickets: Ticket[] }>('/api/admin/tickets?status=open');
+          if (alive) setOpenAdmin(res.tickets.length);
+        } else {
+          const res = await apiFetch<{ tickets: Ticket[] }>('/api/tickets');
+          if (alive) setOpenMy(res.tickets.filter((tk) => tk.status === 'open').length);
+        }
+      } catch {
+        // silent
+      }
+    };
+    void poll();
+    const iv = window.setInterval(poll, 20000);
+    return () => {
+      alive = false;
+      window.clearInterval(iv);
+    };
+  }, [user]);
+
+  return { openMy, openAdmin };
+}
+
+function SidebarLink({ item, onNavigate }: { item: NavDef; onNavigate?: () => void }) {
+  const { t } = useI18n();
+  const Icon = item.icon;
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        `flex min-h-[42px] items-center justify-between gap-2 border-l-2 px-3 text-sm font-medium transition-colors ${
+          isActive
+            ? 'border-accent bg-surface-interactive text-ink'
+            : 'border-transparent text-ink-muted hover:bg-surface-interactive/60 hover:text-ink'
+        }`
+      }
+    >
+      <span className="inline-flex items-center gap-2.5">
+        <Icon size={17} />
+        {t(item.labelKey)}
+      </span>
+    </NavLink>
+  );
+}
+
+export function DashboardLayout() {
+  const { user, logout, settings } = useAuth();
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { openMy, openAdmin } = useTicketNotice();
+
+  useEffect(() => {
+    setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [location.pathname]);
+
+  const navItems = useMemo(() => NAV.filter((n) => !n.adminOnly || user?.role === 'admin'), [user?.role]);
+
+  if (!user) return null;
+
+  const panelUrl = settings?.pteroClientUrl || settings?.pteroPanelUrl || '';
+  const handleLogout = async () => {
+    await logout();
+    navigate('/auth', { replace: true });
+  };
+
+  const sidebar = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-2.5 px-4 pt-4 pb-4">
+        <BrandMark size={24} className="text-ink" />
+        <BrandWordmark compact />
+      </div>
+
+      <div className="mx-4 flex items-center gap-3 border border-border-hairline bg-surface p-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-border-strong bg-surface-raised text-sm font-semibold text-accent">
+          {initials(user.username)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-ink">{user.username}</p>
+          <p className="truncate text-[11px] text-ink-dim">{user.role === 'admin' ? t('common.admin') : t('common.user')}</p>
+        </div>
+      </div>
+
+      <nav className="mt-5 flex-1 overflow-y-auto px-2 scroll-thin" aria-label="Dashboard">
+        <p className="card-eyebrow px-3 pb-2">{t('nav.dashboard')}</p>
+        <div className="flex flex-col gap-0.5">
+          {navItems.map((item) => (
+            <div key={item.to} className="relative">
+              <SidebarLink item={item} />
+              {item.to === '/dashboard/support' && openMy > 0 && (
+                <span className="tabular pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 bg-accent px-1.5 py-0.5 text-[10px] font-bold text-obsidian">{openMy}</span>
+              )}
+              {item.to === '/dashboard/admin' && openAdmin > 0 && (
+                <span className="tabular pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 bg-accent px-1.5 py-0.5 text-[10px] font-bold text-obsidian">{openAdmin}</span>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 border-t border-border-hairline px-3 pt-4">
+          <p className="text-[11px] leading-relaxed text-ink-dim">{t('landing.footer.free_note')}</p>
+        </div>
+      </nav>
+
+      <div className="border-t border-border-hairline p-3">
+        <div className="flex items-center justify-between gap-2 px-1 pb-3">
+          <span className="text-[11px] uppercase tracking-[0.16em] text-ink-dim">{t('nav.language')}</span>
+          <LangSwitcher />
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm w-full" onClick={handleLogout}>
+          <LogOut size={15} />
+          {t('nav.signout')}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-dvh bg-obsidian text-ink">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] border-r border-border-hairline bg-surface lg:block">{sidebar}</aside>
+
+      {/* Mobile drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-[90] lg:hidden" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-obsidian/80 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] border-r border-border-strong bg-surface animate-fade-in">
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              className="absolute right-3 top-4 z-10 flex h-9 w-9 items-center justify-center text-ink-muted hover:text-ink"
+              onClick={() => setMobileOpen(false)}
+            >
+              <X size={18} />
+            </button>
+            {sidebar}
+          </aside>
+        </div>
+      )}
+
+      <div className="lg:pl-[252px]">
+        {/* Top bar */}
+        <header className="sticky top-0 z-30 border-b border-border-hairline bg-obsidian/88 backdrop-blur-xl">
+          <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-5 lg:px-7">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon lg:hidden"
+                aria-label="Open dashboard menu"
+                onClick={() => setMobileOpen(true)}
+              >
+                <Menu size={18} />
+              </button>
+              <div className="hidden min-w-0 flex-col sm:flex">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-dim">{t('brand.name')}</span>
+                <span className="truncate text-sm font-semibold text-ink">{user.username}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <LangSwitcher className="sm:hidden" />
+              {panelUrl ? (
+                <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+                  <ExternalLink size={14} />
+                  <span className="hidden xs:inline sm:inline">{t('dash.topbar.panel')}</span>
+                </a>
+              ) : (
+                <span className="badge hidden sm:inline-flex" title="Pterodactyl panel URL not configured">
+                  <TriangleAlert size={12} className="text-warning" />
+                  {t('dash.topbar.panel')}
+                </span>
+              )}
+              <Link to="/dashboard/create" className="btn btn-primary btn-sm">
+                <PlusSquare size={14} />
+                <span className="hidden sm:inline">{t('dash.topbar.new_server')}</span>
+                <span className="sm:hidden">{t('dash.nav.create')}</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Mobile sub-navigation pill strip */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-border-hairline px-3 py-2 lg:hidden">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `inline-flex min-h-[38px] shrink-0 items-center gap-1.5 border px-3 text-[12px] font-semibold transition-colors ${
+                      isActive
+                        ? 'border-accent bg-accent text-obsidian'
+                        : 'border-border-hairline bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+                    }`
+                  }
+                >
+                  <Icon size={14} />
+                  {t(item.labelKey)}
+                </NavLink>
+              );
+            })}
+          </div>
+        </header>
+
+        {/* Page content — Adsterra gate wraps all dashboard content (non-exempt users) */}
+        <main className="mx-auto w-full max-w-[1180px] px-3 py-5 sm:px-5 sm:py-7 lg:px-7">
+          <AdsterraGate>
+            <Outlet />
+          </AdsterraGate>
+
+          {/* Mobile quick links (desktop has sidebar) */}
+          <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-hairline pt-4 text-xs text-ink-dim lg:hidden">
+            <Link to="/tos" className="hover:text-ink transition-colors">{t('nav.tos')}</Link>
+            <Link to="/privacy" className="hover:text-ink transition-colors">{t('nav.privacy')}</Link>
+            <Link to="/" className="ml-auto inline-flex items-center gap-1 hover:text-ink transition-colors">
+              {t('nav.home')} <ArrowRight size={12} />
+            </Link>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default DashboardLayout;
+
+/** Helper used by pages to render an in-page header consistent across dashboard views. */
+export function PageHeader({
+  eyebrow,
+  title,
+  subtitle,
+  actions,
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-4 border-b border-border-hairline pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow && <p className="ceremonial text-accent">{eyebrow}</p>}
+        <h1 className="display-title mt-1.5 text-2xl text-ink sm:text-[30px]">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+{
+  "name": "free-hosting-by-zapplink",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free Hosting by Zapplink — full-stack free hosting client platform integrated with a Pterodactyl PLTA reseller API.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "bun --watch server/index.ts",
+    "dev:all": "concurrently -k -n api,web -c yellow,cyan \"bun run dev:server\" \"bun run dev\"",
+    "build": "vite build",
+    "start": "bun index.ts",
+    "start:win": "bun index.ts",
+    "start:panel": "bun index.ts",
+    "typecheck": "tsc --noEmit",
+    "db:reset": "bun -e \"import { rmSync } from 'node:fs'; for (const f of ['data/zapplink.sqlite','data/zapplink.sqlite-wal','data/zapplink.sqlite-shm']) { try { rmSync(f) } catch {} } try { rmSync('data/uploads/tickets',{recursive:true,force:true}) } catch {} console.log('Database direset. Jalankan server untuk seed ulang.')\"",
+    "test:smoke": "bun scripts/smoke-test.ts",
+    "test:streak": "bun scripts/smoke-streak.ts"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.8",
+    "@types/bun": "^1.2.15",
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.1.5",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.5.0",
+    "concurrently": "^9.1.2",
+    "tailwindcss": "^4.1.8",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  },
+  "engines": {
+    "bun": ">=1.1.0"
+  }
+}
