@@ -190,20 +190,113 @@ export function eggDockerImage(egg: PteroEgg | null | undefined): string {
 /** List all egg variables with default values from the egg object. */
 export function eggVariables(egg: PteroEgg | null | undefined): PteroEggVariable[] {
   if (!egg) return [];
-  const rel = egg.relationships?.variables;
-  if (Array.isArray(rel)) return rel.map((v) => v.attributes).filter(Boolean) as PteroEggVariable[];
-  if (Array.isArray(egg.variables)) return egg.variables;
+  const rel = egg.relationships?.variables as unknown;
+  if (Array.isArray(rel)) {
+    // Legacy / legacy-like shape: [{ object, attributes }] or flat [{ env_variable, ... }]
+    const flat = rel.map((v) => (v && typeof v === 'object' && 'attributes' in v ? (v as { attributes: PteroEggVariable }).attributes : v));
+    return (flat as PteroEggVariable[]).filter((v) => v && typeof v === 'object' && typeof v.env_variable === 'string');
+  }
+  // Pterodactyl v1 Application API shape: { object: 'list', data: [{ object, attributes }] }
+  if (rel && typeof rel === 'object' && Array.isArray((rel as { data?: unknown[] }).data)) {
+    const data = (rel as { data: { attributes?: PteroEggVariable }[] }).data;
+    return data.map((v) => v?.attributes).filter((v): v is PteroEggVariable => Boolean(v && typeof v.env_variable === 'string'));
+  }
+  if (Array.isArray(egg.variables)) return egg.variables.filter((v) => v && typeof v.env_variable === 'string');
   return [];
 }
 
-/** Build the default environment map (ENV_VAR → default_value) from an egg. */
+/**
+ * Build the default environment map (ENV_VAR → default_value) from an egg.
+ *
+ * Pterodactyl's server create endpoint validates EVERY required egg variable
+ * ("The X variable field is required.") — if any variable is missing from the
+ * `environment` object the request fails with HTTP 422. So this map must
+ * contain every variable the egg defines, using the egg's default_value and
+ * falling back to a sensible value for `required` variables whose default is
+ * empty (e.g. "Command Run", "SERVER_JARFILE", "STARTUP_FILE").
+ */
 export function eggDefaultEnvironment(egg: PteroEgg | null | undefined): Record<string, string> {
   const out: Record<string, string> = {};
+  // Uses the egg's default_value when present; otherwise fills a value so
+  // Pterodactyl's `required` validation never fails on a missing variable.
   for (const v of eggVariables(egg)) {
     if (!v || !v.env_variable) continue;
-    out[v.env_variable] = v.default_value != null ? String(v.default_value) : '';
+    let value = v.default_value != null ? String(v.default_value).trim() : '';
+    if (!value) value = requiredFallback(v);
+    out[v.env_variable] = value;
   }
   return out;
+}
+
+function isRequiredRule(rules: string | undefined): boolean {
+  if (!rules) return false;
+  const parts = rules
+    .split('|')
+    .map((r) => r.trim().toLowerCase())
+    .filter(Boolean);
+  // Laravel: a field is required unless `nullable`/`sometimes` is present.
+  // If the rule list is empty/absent, don't guess.
+  if (parts.length === 0) return false;
+  if (parts.includes('nullable') || parts.includes('sometimes')) return false;
+  return parts.some((r) => r === 'required' || r.startsWith('required_'));
+}
+
+/**
+ * Sensible non-empty defaults for common egg variables whose default_value is
+ * empty. Pterodactyl rejects server creation with 422 "The X variable field is
+ * required." whenever ANY egg variable is missing from `environment` — so every
+ * variable gets a value: its default, a known fallback, or a command-like
+ * fallback when the name looks like a command/run variable.
+ */
+const REQUIRED_VAR_DEFAULTS: Record<string, string> = {
+  STARTUP_FILE: 'index.js',
+  MAIN_FILE: 'index.js',
+  SERVER_JARFILE: 'server.jar',
+  STARTUP_MODE: 'normal',
+  COMMAND: 'run',
+  COMMAND_RUN: 'run',
+  CMD_RUN: 'node index.js',
+  COMMAND_RUN_CMD: 'node index.js',
+  RUN_COMMAND: 'node index.js',
+  EXECUTION_COMMAND: 'node index.js',
+  NODE_VERSION: 'latest',
+  PYTHON_VERSION: 'latest',
+  BUN_VERSION: 'latest',
+  MINECRAFT_VERSION: 'latest',
+  AUTO_UPDATE: '0',
+  USER_UPLOAD: '0',
+  PORT: '3000',
+  HOST: '0.0.0.0',
+};
+
+function requiredFallback(v: PteroEggVariable): string {
+  const key = v.env_variable.toUpperCase();
+  if (REQUIRED_VAR_DEFAULTS[key]) return REQUIRED_VAR_DEFAULTS[key];
+  // Command-like variable names → a safe command string (valid when
+  // interpolated by the egg's startup command, e.g. `{{CMD_RUN}}`).
+  if (/^(CMD|COMMAND|RUN|START)/.test(key) || /(CMD|COMMAND|RUN)$/.test(key)) return 'node index.js';
+  if (/VERSION/i.test(key)) return 'latest';
+  if (/PORT/i.test(key)) return '3000';
+  if (/HOST/i.test(key)) return '0.0.0.0';
+  if (/FILE/i.test(key)) return 'index.js';
+  if (/BOOL|ENABLE|DISABLE|AUTO|UPDATE/i.test(key)) return '0';
+  // Use the variable name as a safe generic non-empty value (passes `required|string`).
+  return v.env_variable;
+}
+
+/**
+ * Validate that every required egg variable exists in an environment map —
+ * mirrors Pterodactyl's 422 check so we can give a clear message before POST.
+ */
+export function missingRequiredEggVars(egg: PteroEgg | null | undefined, env: Record<string, unknown>): string[] {
+  const missing: string[] = [];
+  for (const v of eggVariables(egg)) {
+    if (!v || !v.env_variable) continue;
+    if (!isRequiredRule(v.rules)) continue;
+    const val = env[v.env_variable];
+    if (val === undefined || val === null || String(val).trim() === '') missing.push(v.env_variable);
+  }
+  return missing;
 }
 
 export interface PteroServerAttributes {

@@ -13,6 +13,8 @@ interface Draft {
   pteroNestId: string;
   dockerImage: string;
   startupCmd: string;
+  /** JSON object of env overrides, edited as text in the form. */
+  envJsonText: string;
   descriptionId: string;
   descriptionEn: string;
   isActive: boolean;
@@ -26,6 +28,7 @@ const EMPTY: Draft = {
   pteroNestId: '',
   dockerImage: '',
   startupCmd: '',
+  envJsonText: '',
   descriptionId: '',
   descriptionEn: '',
   isActive: true,
@@ -75,6 +78,9 @@ export function AdminEggs() {
       }>(`/api/admin/ptero/egg/${egg}${nestParam}`);
       const imageKeys = Object.values(res.dockerImages || {}).filter(Boolean) as string[];
       const image = res.dockerImage || imageKeys[0] || '';
+      // Pre-fill the env override box with the egg's variable defaults so the
+      // admin sees every variable (e.g. CMD_RUN / "Command Run") and can tweak it.
+      const envDefaults = res.environment || {};
       setDraft((d) =>
         d
           ? {
@@ -82,6 +88,7 @@ export function AdminEggs() {
               pteroNestId: String(res.nestId),
               dockerImage: image,
               startupCmd: res.startup || d.startupCmd,
+              envJsonText: Object.keys(envDefaults).length > 0 && !d.envJsonText.trim() ? JSON.stringify(envDefaults, null, 2) : d.envJsonText,
               // Suggest the clean label / description from the egg name when empty
               label: d.label.trim() ? d.label : res.name,
               descriptionId: d.descriptionId.trim() ? d.descriptionId : res.description ? res.description.slice(0, 300) : '',
@@ -142,12 +149,31 @@ export function AdminEggs() {
     }
     setBusy(true);
     try {
+      // Parse the optional env override JSON; empty = no override.
+      let envJson: Record<string, string> | null = null;
+      const envRaw = draft.envJsonText.trim();
+      if (envRaw) {
+        try {
+          const parsed = JSON.parse(envRaw);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not-object');
+          envJson = {};
+          for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            if (/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k)) envJson[k] = String(v ?? '');
+          }
+          if (Object.keys(envJson).length === 0) envJson = null;
+        } catch {
+          setFormError(lang === 'en' ? 'Env override must be a valid JSON object, e.g. {"CMD_RUN":"node index.js"}.' : 'Env override harus objek JSON yang valid, mis. {"CMD_RUN":"node index.js"}.');
+          setBusy(false);
+          return;
+        }
+      }
       const payload = {
         label: draft.label.trim(),
         pteroEggId: egg,
         pteroNestId: nest,
         dockerImage: draft.dockerImage.trim() || null,
         startupCmd: draft.startupCmd.trim() || null,
+        envJson,
         descriptionId: draft.descriptionId.trim(),
         descriptionEn: draft.descriptionEn.trim() || draft.descriptionId.trim(),
         isActive: draft.isActive,
@@ -248,6 +274,20 @@ export function AdminEggs() {
               <label className="field-label" htmlFor="egg-startup">{t('dash.admin.eggs.startup')}</label>
               <input id="egg-startup" className="input font-mono text-xs" value={draft.startupCmd} onChange={(e) => setDraft({ ...draft, startupCmd: e.target.value })} maxLength={400} />
             </div>
+            <div className="sm:col-span-3">
+              <label className="field-label" htmlFor="egg-env">{t('dash.admin.eggs.env_override')} <span className="normal-case tracking-normal text-ink-dim">({t('common.optional')})</span></label>
+              <textarea
+                id="egg-env"
+                className="input min-h-[110px] font-mono text-xs"
+                placeholder='{
+  "CMD_RUN": "node index.js"
+}'
+                value={draft.envJsonText}
+                onChange={(e) => setDraft({ ...draft, envJsonText: e.target.value })}
+                spellCheck={false}
+              />
+              <p className="mt-1.5 text-[11px] leading-relaxed text-ink-dim">{t('dash.admin.eggs.env_override_hint')}</p>
+            </div>
             <div>
               <label className="field-label" htmlFor="egg-descid">{t('dash.admin.eggs.desc_id')}</label>
               <input id="egg-descid" className="input" value={draft.descriptionId} onChange={(e) => setDraft({ ...draft, descriptionId: e.target.value })} maxLength={300} />
@@ -305,6 +345,11 @@ export function AdminEggs() {
                   <td className="px-4 py-3 font-mono text-[11px] text-ink-dim">
                     <p className="max-w-[200px] truncate">{m.dockerImage || '—'}</p>
                     <p className="max-w-[200px] truncate">{m.startupCmd || '—'}</p>
+                    {m.envJson && (
+                      <p className="mt-0.5 max-w-[200px] truncate text-[10px] text-accent" title={JSON.stringify(m.envJson)}>
+                        env: {Object.keys(m.envJson).join(', ')}
+                      </p>
+                    )}
                   </td>
                   <td className="tabular px-4 py-3 text-ink-muted">{m.sortOrder}</td>
                   <td className="px-4 py-3">
@@ -314,7 +359,7 @@ export function AdminEggs() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1.5">
-                      <button type="button" className="btn btn-ghost btn-xs" onClick={() => { setDraft({ id: m.id, label: m.label, pteroEggId: String(m.pteroEggId), pteroNestId: String(m.pteroNestId), dockerImage: m.dockerImage || '', startupCmd: m.startupCmd || '', descriptionId: m.descriptionId, descriptionEn: m.descriptionEn, isActive: m.isActive, sortOrder: String(m.sortOrder) }); setFormError(null); }} aria-label={t('common.edit')}>
+                      <button type="button" className="btn btn-ghost btn-xs" onClick={() => { setDraft({ id: m.id, label: m.label, pteroEggId: String(m.pteroEggId), pteroNestId: String(m.pteroNestId), dockerImage: m.dockerImage || '', startupCmd: m.startupCmd || '', envJsonText: m.envJson ? JSON.stringify(m.envJson, null, 2) : '', descriptionId: m.descriptionId, descriptionEn: m.descriptionEn, isActive: m.isActive, sortOrder: String(m.sortOrder) }); setFormError(null); setDetectNote(null); }} aria-label={t('common.edit')}>
                         <Edit3 size={13} />
                       </button>
                       <button type="button" className="btn btn-danger btn-xs" onClick={() => void remove(m)} aria-label={t('common.delete')}>

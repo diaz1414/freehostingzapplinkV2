@@ -133,6 +133,21 @@ export function mapAnnouncement(r: Record<string, unknown>): Announcement {
 }
 
 export function mapEggMapping(r: Record<string, unknown>): EggMapping {
+  let envJson: Record<string, string> | null = null;
+  if (typeof r.env_json === 'string' && r.env_json.trim()) {
+    try {
+      const parsed = JSON.parse(r.env_json);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const clean: Record<string, string> = {};
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) clean[k] = String(v ?? '');
+        }
+        envJson = Object.keys(clean).length > 0 ? clean : null;
+      }
+    } catch {
+      envJson = null;
+    }
+  }
   return {
     id: r.id as number,
     label: r.label as string,
@@ -140,6 +155,7 @@ export function mapEggMapping(r: Record<string, unknown>): EggMapping {
     pteroNestId: r.ptero_nest_id as number,
     dockerImage: (r.docker_image as string) || null,
     startupCmd: (r.startup_cmd as string) || null,
+    envJson,
     descriptionId: (r.description_id as string) || '',
     descriptionEn: (r.description_en as string) || '',
     isActive: Boolean(r.is_active),

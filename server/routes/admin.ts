@@ -211,10 +211,34 @@ interface EggBody {
   pteroNestId?: number;
   dockerImage?: string | null;
   startupCmd?: string | null;
+  /** Optional env overrides for the egg's variables (merged over egg defaults). */
+  envJson?: Record<string, string> | null;
   descriptionId?: string;
   descriptionEn?: string;
   isActive?: boolean;
   sortOrder?: number;
+}
+
+/** Sanitize an env override map: valid identifier keys, string values, max 50 entries. */
+function sanitizeEnvJson(input: unknown): string | null {
+  if (input === null || input === undefined) return null;
+  if (typeof input === 'string') {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof input !== 'object' || Array.isArray(input)) return null;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (count >= 50) break;
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k)) continue;
+    out[k] = String(v ?? '').slice(0, 300);
+    count++;
+  }
+  return Object.keys(out).length > 0 ? JSON.stringify(out) : null;
 }
 
 export function handleListEggMappings(): Response {
@@ -240,8 +264,8 @@ export async function handleCreateEggMapping(req: Request): Promise<Response> {
   const { label, egg, nest } = validateEggBody(b);
   const res = getDb()
     .query(
-      `INSERT INTO egg_mappings (label, ptero_egg_id, ptero_nest_id, docker_image, startup_cmd, description_id, description_en, is_active, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO egg_mappings (label, ptero_egg_id, ptero_nest_id, docker_image, startup_cmd, env_json, description_id, description_en, is_active, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       label,
@@ -249,6 +273,7 @@ export async function handleCreateEggMapping(req: Request): Promise<Response> {
       nest,
       sanitizeText(b.dockerImage || '', 200) || null,
       sanitizeText(b.startupCmd || '', 400) || null,
+      sanitizeEnvJson(b.envJson),
       sanitizeText(b.descriptionId || '', 300),
       sanitizeText(b.descriptionEn || '', 300),
       b.isActive === false ? 0 : 1,
@@ -270,7 +295,7 @@ export async function handleUpdateEggMapping(req: Request, id: number): Promise<
   });
   getDb()
     .query(
-      `UPDATE egg_mappings SET label = ?, ptero_egg_id = ?, ptero_nest_id = ?, docker_image = ?, startup_cmd = ?, description_id = ?, description_en = ?, is_active = ?, sort_order = ? WHERE id = ?`,
+      `UPDATE egg_mappings SET label = ?, ptero_egg_id = ?, ptero_nest_id = ?, docker_image = ?, startup_cmd = ?, env_json = ?, description_id = ?, description_en = ?, is_active = ?, sort_order = ? WHERE id = ?`,
     )
     .run(
       label,
@@ -278,6 +303,7 @@ export async function handleUpdateEggMapping(req: Request, id: number): Promise<
       nest,
       b.dockerImage !== undefined ? sanitizeText(b.dockerImage || '', 200) || null : (existing.docker_image as string | null),
       b.startupCmd !== undefined ? sanitizeText(b.startupCmd || '', 400) || null : (existing.startup_cmd as string | null),
+      b.envJson !== undefined ? sanitizeEnvJson(b.envJson) : ((existing.env_json as string | null) ?? null),
       b.descriptionId !== undefined ? sanitizeText(b.descriptionId, 300) : (existing.description_id as string),
       b.descriptionEn !== undefined ? sanitizeText(b.descriptionEn, 300) : (existing.description_en as string),
       b.isActive !== undefined ? (b.isActive ? 1 : 0) : (existing.is_active as number),

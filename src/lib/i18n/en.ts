@@ -449,6 +449,8 @@ export const en: Record<TranslationKey, string> = {
   'dash.admin.eggs.auto_detect': 'Auto-detect from Egg ID',
   'dash.admin.eggs.detecting': 'Detecting…',
   'dash.admin.eggs.auto_hint': 'Just enter the Egg ID and press Auto-detect — Nest ID, Docker Image, and Startup Command are filled from the panel. Nest ID 0 = auto at deploy time.',
+  'dash.admin.eggs.env_override': 'Environment Override (JSON)',
+  'dash.admin.eggs.env_override_hint': 'Egg variable values sent to Pterodactyl at deploy time, overriding the egg defaults. Press Auto-detect first to prefill every egg variable — then fill any empty values (e.g. CMD_RUN / "Command Run").',
   'dash.admin.eggs.docker': 'Docker Image (optional)',
   'dash.admin.eggs.startup': 'Startup Command (optional)',
   'dash.admin.eggs.desc_id': 'Description (ID)',

@@ -163,11 +163,13 @@ export function initSchema(): void {
       ptero_nest_id INTEGER NOT NULL,
       docker_image TEXT,
       startup_cmd TEXT,
+      env_json TEXT,
       description_id TEXT NOT NULL DEFAULT '',
       description_en TEXT NOT NULL DEFAULT '',
       is_active INTEGER NOT NULL DEFAULT 1,
       sort_order INTEGER NOT NULL DEFAULT 0
     );
+    CREATE INDEX IF NOT EXISTS idx_egg_mappings_egg ON egg_mappings(ptero_egg_id);
 
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
@@ -189,6 +191,20 @@ export function initSchema(): void {
     CREATE INDEX IF NOT EXISTS idx_fplogs_ip ON fingerprint_logs(ip_address);
     CREATE INDEX IF NOT EXISTS idx_fplogs_user ON fingerprint_logs(user_id);
   `);
+
+  // Lightweight migrations for databases created by earlier versions.
+  ensureColumn(db, 'egg_mappings', 'env_json', 'TEXT');
+}
+
+/** Add a column if missing (SQLite has no ADD COLUMN IF NOT EXISTS). */
+function ensureColumn(db: Database, table: string, column: string, ddl: string): void {
+  const cols = db.query<{ name: string }, []>(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[];
+  if (cols.some((c) => c.name === column)) return;
+  try {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  } catch {
+    // ignore concurrent migration races
+  }
 }
 
 /* ───────────── Settings ───────────── */

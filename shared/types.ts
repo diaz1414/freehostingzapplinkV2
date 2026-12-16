@@ -46,6 +46,8 @@ export interface EggMapping {
   pteroNestId: number;
   dockerImage: string | null;
   startupCmd: string | null;
+  /** Optional env overrides for the egg's variables, e.g. {"CMD_RUN":"node index.js"}. */
+  envJson: Record<string, string> | null;
   descriptionId: string;
   descriptionEn: string;
   isActive: boolean;

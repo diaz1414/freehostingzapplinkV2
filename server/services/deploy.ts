@@ -68,19 +68,22 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
     pteroUserId = prov.pteroUserId;
   }
 
-  // ── Resolve egg details (required by Pterodactyl: docker_image + startup) ──
+  // ── Resolve egg details (required by Pterodactyl: docker_image + startup + env) ──
   // Order: admin override on the mapping → auto-discovered egg (real nest) → error
   // with a clear, actionable message. The egg lookup also yields the egg's default
-  // environment variables, so generic env keys are not sent to non-matching eggs.
+  // environment variables, so Pterodactyl's 422 "variable field is required" is
+  // avoided for every egg variable.
   let dockerImage = ((eggRow.docker_image as string) || '').trim();
   let startup = ((eggRow.startup_cmd as string) || '').trim();
   let resolvedNestId = pteroNestId;
   let eggEnv: Record<string, string> | null = null;
+  let lookupEgg: Ptero.PteroEgg | null = null;
 
   try {
     const lookup = await Ptero.findEggAuto(pteroEggId, pteroNestId);
     if (lookup) {
       resolvedNestId = lookup.nestId;
+      lookupEgg = lookup.egg;
       if (!dockerImage) dockerImage = Ptero.eggDockerImage(lookup.egg);
       if (!startup) startup = (lookup.egg.startup || '').trim();
       const defaults = Ptero.eggDefaultEnvironment(lookup.egg);
@@ -89,6 +92,24 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
   } catch (err) {
     log.warn(`Tidak bisa membaca detail egg ${pteroEggId}: ${err instanceof Error ? err.message : err}`);
   }
+  const missingRequiredVars = (egg: Ptero.PteroEgg, env: Record<string, unknown>) => Ptero.missingRequiredEggVars(egg, env);
+
+  // Admin env overrides stored on the mapping (env_json) win over egg defaults.
+  const mappingEnv = (() => {
+    const raw = eggRow.env_json;
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const clean: Record<string, string> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) clean[k] = String(v ?? '');
+      }
+      return Object.keys(clean).length > 0 ? clean : null;
+    } catch {
+      return null;
+    }
+  })();
 
   if (!dockerImage || !startup) {
     const missing: string[] = [];
@@ -100,6 +121,15 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
       `Egg ${pteroEggId} was not found on the panel or has no ${missing.join(' / ')}. Admin: check the runtime mapping (Egg ID / Nest ID / Docker Image / Startup Command) in /dashboard/admin → Runtime / Egg.`,
       { code: 'EGG_INVALID', field: 'eggMappingId' },
     );
+  }
+
+  // Pterodactyl validates EVERY egg variable on server create. If the egg's
+  // variables could not be read (e.g. GET egg succeeded but relationships were
+  // stripped), fall back to the generic env and let the panel tell us which
+  // variable it wants — the 422 detail is surfaced verbatim to the admin below.
+  const environment: Record<string, string> = { ...(eggEnv || defaultServerEnvironment()), ...(mappingEnv || {}) };
+  if (lookupEgg && missingRequiredVars(lookupEgg, environment).length > 0) {
+    log.warn(`Egg ${pteroEggId} punya variable wajib yang kosong: ${missingRequiredVars(lookupEgg, environment).join(', ')}`);
   }
 
   // Find an unassigned allocation.
@@ -123,7 +153,7 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
       nestId: resolvedNestId,
       dockerImage,
       startup,
-      environment: eggEnv || defaultServerEnvironment(),
+      environment,
       memoryMb: settings.defaultMemoryMb,
       swapMb: settings.defaultSwapMb,
       diskMb: settings.defaultDiskMb,
@@ -138,11 +168,17 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
   } catch (err) {
     const detail = err instanceof Ptero.PterodactylError ? err.message : err instanceof Error ? err.message : 'Pterodactyl error';
     log.error(`Gagal membuat server di Pterodactyl: ${detail}`);
+    // 422 "The <X> variable field is required." → tell the admin which env var
+    // the egg wants and how to fix it (usually setting a default on the egg in
+    // the Pterodactyl panel, or adding an override in the egg mapping).
+    const varMatch = /The (.+?) variable field is required/i.exec(detail);
+    const hint = varMatch ? ` Variabel egg yang belum punya nilai default: "${varMatch[1]}". Atur default-nya di panel Pterodactyl (egg variables) atau tambahkan override env di mapping runtime.` : '';
+    const hintEn = varMatch ? ` Egg variable without a default value: "${varMatch[1]}". Set a default in the Pterodactyl egg variables or add an env override in the runtime mapping.` : '';
     throw new HttpError(
       502,
       'PTERO_CREATE_FAILED',
-      `Pterodactyl menolak pembuatan server: ${detail}`,
-      `Pterodactyl rejected server creation: ${detail}`,
+      `Pterodactyl menolak pembuatan server: ${detail}${hint}`,
+      `Pterodactyl rejected server creation: ${detail}${hintEn}`,
     );
   }
 

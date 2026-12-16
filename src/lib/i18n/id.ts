@@ -448,6 +448,8 @@ export const id = {
   'dash.admin.eggs.auto_detect': 'Auto-deteksi dari Egg ID',
   'dash.admin.eggs.detecting': 'Mendeteksi…',
   'dash.admin.eggs.auto_hint': 'Cukup isi Egg ID lalu tekan Auto-deteksi — Nest ID, Docker Image, dan Startup Command diambil otomatis dari panel. Nest ID 0 = auto saat deploy.',
+  'dash.admin.eggs.env_override': 'Override Environment (JSON)',
+  'dash.admin.eggs.env_override_hint': 'Nilai variable egg yang dikirim ke Pterodactyl saat deploy, menimpa default egg. Klik Auto-deteksi untuk mengisi semua variable egg terlebih dahulu — ubah nilai yang kosong (mis. CMD_RUN / "Command Run").',
   'dash.admin.eggs.docker': 'Docker Image (opsional)',
   'dash.admin.eggs.startup': 'Startup Command (opsional)',
   'dash.admin.eggs.desc_id': 'Deskripsi (ID)',
