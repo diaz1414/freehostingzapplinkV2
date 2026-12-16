@@ -271,6 +271,10 @@ const REQUIRED_VAR_DEFAULTS: Record<string, string> = {
 
 function requiredFallback(v: PteroEggVariable): string {
   const key = v.env_variable.toUpperCase();
+  const label = String(v.name || '').toLowerCase();
+  if (/main application file/.test(label)) return 'index.js';
+  if (/user upload only/.test(label)) return '0';
+  if (/command run/.test(label)) return 'node index.js';
   if (REQUIRED_VAR_DEFAULTS[key]) return REQUIRED_VAR_DEFAULTS[key];
   // Command-like variable names → a safe command string (valid when
   // interpolated by the egg's startup command, e.g. `{{CMD_RUN}}`).
@@ -358,7 +362,7 @@ export async function listNodeAllocations(nodeId: number): Promise<PteroAllocati
 }
 
 export async function getEgg(nestId: number, eggId: number): Promise<PteroEgg> {
-  const res = await request<{ attributes: PteroEgg }>('GET', `/nests/${nestId}/eggs/${eggId}`);
+  const res = await request<{ attributes: PteroEgg }>('GET', `/nests/${nestId}/eggs/${eggId}?include=variables`);
   return res.attributes;
 }
 
@@ -367,7 +371,7 @@ export async function listNests(): Promise<PteroNest[]> {
 }
 
 export async function listEggs(nestId: number): Promise<PteroEgg[]> {
-  return listAll<PteroEgg>(`/nests/${nestId}/eggs`);
+  return listAll<PteroEgg>(`/nests/${nestId}/eggs?include=variables`);
 }
 
 export interface EggLookupResult {

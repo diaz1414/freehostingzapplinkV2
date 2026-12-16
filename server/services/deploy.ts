@@ -131,7 +131,7 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
   // variables could not be read (e.g. GET egg succeeded but relationships were
   // stripped), fall back to the generic env and let the panel tell us which
   // variable it wants — the 422 detail is surfaced verbatim to the admin below.
-  const environment: Record<string, string> = { ...(eggEnv || defaultServerEnvironment()), ...(mappingEnv || {}) };
+  const environment: Record<string, string> = { ...defaultServerEnvironment(), ...(eggEnv || {}), ...(mappingEnv || {}) };
   if (lookupEgg && missingRequiredVars(lookupEgg, environment).length > 0) {
     log.warn(`Egg ${pteroEggId} punya variable wajib yang kosong: ${missingRequiredVars(lookupEgg, environment).join(', ')}`);
   }
