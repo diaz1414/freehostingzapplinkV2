@@ -24,6 +24,7 @@ export interface SessionUser {
   pteroUsername: string | null;
   pteroEmail: string | null;
   pteroPassword: string | null;
+  pteroClientApiKeySet: boolean;
   isBanned: boolean;
   flagReason: string | null;
   createdAt: string;
@@ -71,6 +72,7 @@ export interface Deployment {
   cpuPercent: number;
   diskMb: number;
   createdAt: string;
+  deletedAt?: string | null;
   /** Optional join for admin view */
   username?: string;
 }

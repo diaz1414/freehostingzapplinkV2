@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 const scrypt = promisify(scryptCb) as (password: string | Buffer, salt: string | Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
 import { env, SESSION_TTL_SECONDS } from './config';
@@ -24,6 +24,24 @@ export async function verifyPassword(password: string, stored: string): Promise<
   } catch {
     return false;
   }
+}
+
+/** Encrypt external credentials before persisting them in SQLite. */
+export function encryptSecret(value: string): string {
+  const key = createHash('sha256').update(env.appSecret).digest();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return `enc:v1:${iv.toString('base64url')}:${cipher.getAuthTag().toString('base64url')}:${encrypted.toString('base64url')}`;
+}
+
+export function decryptSecret(value: string): string {
+  const [prefix, version, ivText, tagText, dataText] = value.split(':');
+  if (prefix !== 'enc' || version !== 'v1' || !ivText || !tagText || !dataText) return value;
+  const key = createHash('sha256').update(env.appSecret).digest();
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivText, 'base64url'));
+  decipher.setAuthTag(Buffer.from(tagText, 'base64url'));
+  return Buffer.concat([decipher.update(Buffer.from(dataText, 'base64url')), decipher.final()]).toString('utf8');
 }
 
 /* ───────────── Signed session token (HMAC-SHA256, cookie) ───────────── */

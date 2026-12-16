@@ -44,6 +44,7 @@ import {
   handleEggMappings,
   handleCreateServer,
   handleDeployments,
+  handleServerAction,
   handleBuyPaidServer,
   handleListSubscriptions,
   handleRenewSubscription,
@@ -224,6 +225,10 @@ async function handleApi(req: Request, url: URL, server: AppServer): Promise<Res
   }
   if (route === 'dashboard/deployments' && method === 'GET') {
     return handleDeployments(requireUser(req));
+  }
+  if (seg[0] === 'dashboard' && seg[1] === 'servers' && seg[2] && seg[3] === 'actions' && method === 'POST') {
+    const id = intParam(seg[2], 0);
+    if (id > 0) return handleServerAction(req, requireUser(req), id);
   }
   if (route === 'dashboard/profile' && method === 'PATCH') {
     return handleUpdateProfile(req, requireUser(req));

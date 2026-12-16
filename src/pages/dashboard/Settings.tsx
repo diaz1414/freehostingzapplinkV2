@@ -246,13 +246,15 @@ function LanguageCard() {
 }
 
 export function SettingsPage() {
-  const { user, setUser, updateLanguage } = useAuth();
+  const { user, setUser, updateLanguage, settings } = useAuth();
   const { t, formatDate, lang } = useI18n();
   const toast = useToast();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const [clientApiKey, setClientApiKey] = useState('');
+  const [savingClientKey, setSavingClientKey] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   if (!user) return null;
@@ -284,6 +286,18 @@ export function SettingsPage() {
     } finally {
       setSavingPassword(false);
     }
+  };
+
+  const saveClientApiKey = async () => {
+    if (!clientApiKey.trim()) return;
+    setSavingClientKey(true);
+    try {
+      const res = await apiFetch<{ user: SessionUser }>('/api/dashboard/profile', { method: 'PATCH', body: { pteroClientApiKey: clientApiKey.trim() } });
+      setUser(res.user);
+      setClientApiKey('');
+      toast.success(lang === 'en' ? 'Pterodactyl Client API key verified and saved.' : 'Client API key Pterodactyl terverifikasi dan tersimpan.');
+    } catch (err) { toast.error(errorMessage(err, lang)); }
+    finally { setSavingClientKey(false); }
   };
 
   return (
@@ -368,6 +382,12 @@ export function SettingsPage() {
               hint={lang === 'en' ? 'Separate from your Zapplink login email.' : 'Berbeda dari email login Zapplink-mu.'}
             />
             <CredentialRow label={t('dash.create.ptero_password')} value={user.pteroPassword || '—'} secret />
+          </div>
+          <div className="mt-5 border-t border-border-hairline pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{lang === 'en' ? 'Server controls' : 'Kontrol server'}</p><span className={`badge ${user.pteroClientApiKeySet ? 'badge-success' : 'badge-warning'}`}>{user.pteroClientApiKeySet ? (lang === 'en' ? 'API key connected' : 'API key terhubung') : (lang === 'en' ? 'API key required' : 'Perlu API key')}</span></div>
+            <p className="mt-2 text-xs leading-relaxed text-ink-muted">{lang === 'en' ? 'Create a Client API key in your Pterodactyl account, then save it here to enable start, stop, and reinstall. Zapplink encrypts the key at rest.' : 'Buat Client API key di akun Pterodactyl, lalu simpan di sini agar bisa start, stop, dan reinstall. Key dienkripsi saat disimpan.'}</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">{settings?.pteroClientUrl && <a className="btn btn-subtle btn-sm" href={`${settings.pteroClientUrl.replace(/\/+$/, '')}/account/api`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{lang === 'en' ? 'Open API credentials' : 'Buka API Credentials'}</a>}<input className="input min-w-0 flex-1 font-mono text-xs" type="password" autoComplete="new-password" value={clientApiKey} onChange={(e) => setClientApiKey(e.target.value)} placeholder={lang === 'en' ? 'Paste Client API key' : 'Tempel Client API key'} /></div>
+            <button type="button" className="btn btn-primary btn-sm mt-2" onClick={() => void saveClientApiKey()} disabled={savingClientKey || !clientApiKey.trim()}>{savingClientKey ? <Spinner size={14} /> : <KeyRound size={14} />}{lang === 'en' ? 'Verify and save key' : 'Verifikasi dan simpan key'}</button>
           </div>
         </section>
       </div>

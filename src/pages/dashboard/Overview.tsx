@@ -9,6 +9,10 @@ import {
   Flame,
   Megaphone,
   PlusSquare,
+  Play,
+  Square,
+  RotateCw,
+  Trash2,
   RefreshCw,
   Server,
   TriangleAlert,
@@ -64,6 +68,7 @@ export function OverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [buying, setBuying] = useState(false);
+  const [serverActionId, setServerActionId] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState<number[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('zpl_dismissed_ann') || '[]') as number[];
@@ -111,6 +116,22 @@ export function OverviewPage() {
   }, [load]);
 
   const secondsLeft = useCountdown(data?.daily.secondsUntilReset ?? 0);
+
+  const runServerAction = async (id: number, action: 'start' | 'stop' | 'reinstall' | 'delete') => {
+    const warning = action === 'delete'
+      ? (lang === 'en' ? 'Permanently delete this server from Pterodactyl? A free deploy slot will be returned.' : 'Hapus server ini permanen dari Pterodactyl? Jatah server gratis akan dikembalikan.')
+      : action === 'reinstall'
+        ? (lang === 'en' ? 'Reinstall this server? This can replace its files.' : 'Install ulang server ini? Proses ini dapat mengganti file server.')
+        : null;
+    if (warning && !window.confirm(warning)) return;
+    setServerActionId(id);
+    try {
+      await apiFetch(`/api/dashboard/servers/${id}/actions`, { method: 'POST', body: { action, signal: action } });
+      toast.success(action === 'delete' ? (lang === 'en' ? 'Server deleted and free slot returned.' : 'Server dihapus dan jatah gratis dikembalikan.') : (lang === 'en' ? `Server ${action} request sent.` : `Permintaan ${action} server dikirim.`));
+      await load(true);
+    } catch (err) { toast.error(errorMessage(err, lang)); }
+    finally { setServerActionId(null); }
+  };
 
   const visibleAnnouncements = useMemo(
     () => (data?.announcements ?? []).filter((a) => !dismissed.includes(a.id)),

@@ -1,4 +1,4 @@
-import { getDb, withTransaction } from '../db';
+import { getDb, getSetting, withTransaction } from '../db';
 import { Errors, json, readJson, getClientIp } from '../http';
 import { readPublicSettings } from '../settings';
 import { clientFingerprintHash, logFingerprint } from '../services/antiFarming';
@@ -16,13 +16,16 @@ import { createLogger } from '../logger';
 import type { DashboardOverview, LandingStats, SessionUser } from '@shared/types';
 import { validateServerName } from '@shared/validation';
 import { listSubscriptions, renewSubscription } from '../services/subscriptions';
+import * as Ptero from '../pterodactyl';
+import { decryptSecret } from '../security';
+import { SETTING_KEYS } from '@shared/constants';
 
 const log = createLogger('dashboard-routes');
 
 export function handleOverview(user: UserRow): Response {
   const db = getDb();
   const deployments = db
-    .query<Record<string, unknown>, [number]>('SELECT * FROM deployments WHERE user_id = ? ORDER BY created_at DESC, id DESC')
+    .query<Record<string, unknown>, [number]>('SELECT * FROM deployments WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC')
     .all(user.id)
     .map(mapDeployment);
   const daily = computeDailyState(user);
@@ -168,10 +171,46 @@ export async function handleRenewSubscription(req: Request, user: UserRow, subsc
 
 export function handleDeployments(user: UserRow): Response {
   const deployments = getDb()
-    .query<Record<string, unknown>, [number]>('SELECT * FROM deployments WHERE user_id = ? ORDER BY created_at DESC, id DESC')
+    .query<Record<string, unknown>, [number]>('SELECT * FROM deployments WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC')
     .all(user.id)
     .map(mapDeployment);
   return json({ deployments });
+}
+
+export async function handleServerAction(req: Request, user: UserRow, deploymentId: number): Promise<Response> {
+  const body = await readJson<{ action?: string; signal?: string }>(req);
+  const action = String(body.action || '');
+  if (!['start', 'stop', 'reinstall', 'delete'].includes(action)) throw Errors.badRequest('Aksi server tidak dikenal.', 'Unknown server action.');
+  const db = getDb();
+  const row = db.query<{ id: number; ptero_server_id: number | null; ptero_identifier: string | null; deleted_at: string | null }, [number, number]>(
+    'SELECT id, ptero_server_id, ptero_identifier, deleted_at FROM deployments WHERE id = ? AND user_id = ?',
+  ).get(deploymentId, user.id);
+  if (!row) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
+  if (row.deleted_at || !row.ptero_server_id || !row.ptero_identifier) throw Errors.conflict('Server sudah dihapus.', 'This server has already been deleted.');
+  if (action === 'delete') {
+    try { await Ptero.deleteServer(row.ptero_server_id, getSetting(SETTING_KEYS.paidLifecycleApiKey, '') || undefined); }
+    catch (err) {
+      if (!(err instanceof Ptero.PterodactylError && err.status === 404)) throw Errors.conflict(`Gagal menghapus server dari panel: ${err instanceof Error ? err.message : err}`, 'Could not delete the server from Pterodactyl.');
+    }
+    withTransaction(() => {
+      db.query('UPDATE deployments SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL').run(new Date().toISOString(), deploymentId, user.id);
+      const paid = db.query<{ id: number }, [number]>('SELECT id FROM paid_subscriptions WHERE deployment_id = ?').get(deploymentId);
+      if (paid) db.query("UPDATE paid_subscriptions SET status = 'deleted', deleted_at = COALESCE(deleted_at, ?) WHERE id = ?").run(new Date().toISOString(), paid.id);
+      else if (user.role !== 'admin') db.query('UPDATE users SET used_slots = MAX(0, used_slots - 1) WHERE id = ?').run(user.id);
+    });
+    return json({ ok: true, action, slotReturned: user.role !== 'admin' && !db.query<{ id: number }, [number]>('SELECT id FROM paid_subscriptions WHERE deployment_id = ?').get(deploymentId) });
+  }
+  if (!user.ptero_client_api_key) throw Errors.badRequest('Atur Client API key Pterodactyl di Pengaturan agar bisa start, stop, dan reinstall.', 'Add your Pterodactyl Client API key in Settings to start, stop, and reinstall servers.', { code: 'PTERO_CLIENT_KEY_REQUIRED' });
+  const clientKey = decryptSecret(user.ptero_client_api_key);
+  try {
+    if (action === 'reinstall') await Ptero.clientReinstall(row.ptero_identifier, clientKey);
+    else {
+      const signal = body.signal === 'stop' ? 'stop' : body.signal === 'start' ? 'start' : action;
+      if (signal !== 'start' && signal !== 'stop') throw Errors.badRequest('Pilih start atau stop.', 'Choose start or stop.');
+      await Ptero.clientPower(row.ptero_identifier, clientKey, signal);
+    }
+  } catch (err) { throw Errors.conflict(`Aksi Pterodactyl gagal: ${err instanceof Error ? err.message : err}`, 'The Pterodactyl action failed.'); }
+  return json({ ok: true, action });
 }
 
 export function handleLandingStats(): Response {

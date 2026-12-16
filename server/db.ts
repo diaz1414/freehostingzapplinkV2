@@ -64,6 +64,7 @@ export function initSchema(): void {
       ptero_username TEXT,
       ptero_email TEXT,
       ptero_password TEXT,
+      ptero_client_api_key TEXT,
       is_banned INTEGER NOT NULL DEFAULT 0,
       flag_reason TEXT,
       last_ip TEXT,
@@ -93,6 +94,7 @@ export function initSchema(): void {
       cpu_percent INTEGER NOT NULL,
       disk_mb INTEGER NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      deleted_at TEXT,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
     CREATE INDEX IF NOT EXISTS idx_deployments_user ON deployments(user_id);
@@ -210,6 +212,8 @@ export function initSchema(): void {
 
   // Lightweight migrations for databases created by earlier versions.
   ensureColumn(db, 'egg_mappings', 'env_json', 'TEXT');
+  ensureColumn(db, 'users', 'ptero_client_api_key', 'TEXT');
+  ensureColumn(db, 'deployments', 'deleted_at', 'TEXT');
 }
 
 /** Add a column if missing (SQLite has no ADD COLUMN IF NOT EXISTS). */

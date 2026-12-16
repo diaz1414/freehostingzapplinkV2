@@ -89,6 +89,39 @@ async function request<T>(method: string, pathname: string, body?: unknown, time
   }
 }
 
+async function clientRequest<T>(apiKey: string, method: string, pathname: string, body?: unknown): Promise<T> {
+  const { panelUrl } = getPteroConfig();
+  if (!panelUrl || !apiKey) throw new PterodactylError('Client API key Pterodactyl belum dikonfigurasi.', 503);
+  const res = await fetch(`${panelUrl}/api/client${pathname}`, {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await res.text();
+  let data: unknown = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) {
+    const details = (data as { errors?: { detail?: string }[] } | null)?.errors?.map((e) => e.detail).filter(Boolean).join('; ');
+    throw new PterodactylError(details || `Client API HTTP ${res.status}`, res.status, data);
+  }
+  return data as T;
+}
+
+export async function validateClientApiKey(apiKey: string, expectedEmail: string): Promise<void> {
+  const result = await clientRequest<{ attributes?: { email?: string } }>(apiKey, 'GET', '/account');
+  const email = result?.attributes?.email?.toLowerCase();
+  if (!email || email !== expectedEmail.toLowerCase()) throw new PterodactylError('Client API key bukan milik akun Pterodactyl ini.', 403);
+}
+
+export async function clientPower(identifier: string, apiKey: string, signal: 'start' | 'stop'): Promise<void> {
+  await clientRequest(apiKey, 'POST', `/servers/${encodeURIComponent(identifier)}/power`, { signal });
+}
+
+export async function clientReinstall(identifier: string, apiKey: string): Promise<void> {
+  await clientRequest(apiKey, 'POST', `/servers/${encodeURIComponent(identifier)}/settings/reinstall`, {});
+}
+
 /* ───────────── Response shapes (subset) ───────────── */
 
 export interface PteroList<T> {
