@@ -229,8 +229,10 @@ export function DashboardLayout() {
             </div>
           </div>
 
-          {/* Compact mobile navigation */}
-          <nav aria-label={lang === 'en' ? 'Dashboard navigation' : 'Navigasi dashboard'} className="fixed inset-x-0 bottom-0 z-40 grid min-w-0 grid-cols-5 border-t border-border-hairline bg-obsidian/98 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl lg:hidden">
+        </header>
+
+        {/* Keep fixed mobile controls outside the blurred sticky header so mobile browsers anchor them to the viewport. */}
+        <nav aria-label={lang === 'en' ? 'Dashboard navigation' : 'Navigasi dashboard'} className="fixed inset-x-0 bottom-0 z-40 grid min-w-0 grid-cols-5 border-t border-border-hairline bg-obsidian/98 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl lg:hidden">
             {navItems.filter((item) => ['/dashboard', '/dashboard/create', '/dashboard/catalog', '/dashboard/referral'].includes(item.to)).map((item) => {
               const Icon = item.icon;
               const shortLabel = item.to === '/dashboard' ? (lang === 'en' ? 'Home' : 'Utama')
@@ -255,13 +257,12 @@ export function DashboardLayout() {
               );
             })}
             <button type="button" aria-label={lang === 'en' ? 'Profile menu' : 'Menu profil'} aria-expanded={profileOpen} onClick={() => setProfileOpen((v) => !v)} className={`flex min-w-0 min-h-[50px] flex-col items-center justify-center gap-1 text-[10px] font-semibold ${profileOpen ? 'text-accent' : 'text-ink-muted'}`}><UserRound size={17} /><span className="leading-none">{lang === 'en' ? 'Profile' : 'Profil'}</span></button>
-          </nav>
-          {profileOpen && <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-50 min-w-48 border border-border-strong bg-surface p-2 shadow-xl lg:hidden">
+        </nav>
+        {profileOpen && <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-50 min-w-48 border border-border-strong bg-surface p-2 shadow-xl lg:hidden">
             <Link to="/dashboard/settings" className="block px-3 py-2 text-sm hover:bg-surface-interactive">{t('dash.nav.settings')}</Link>
             {user.role === 'admin' && <Link to="/dashboard/admin" className="block px-3 py-2 text-sm hover:bg-surface-interactive">{t('dash.nav.admin')}</Link>}
             <button type="button" className="w-full px-3 py-2 text-left text-sm text-danger hover:bg-surface-interactive" onClick={handleLogout}>{t('nav.signout')}</button>
-          </div>}
-        </header>
+        </div>}
 
         {dueSubscriptions.length > 0 && <div className="mx-auto mt-3 w-full max-w-[1180px] space-y-2 px-3 sm:px-5 lg:px-7">{dueSubscriptions.map((s) => {
           const leftDays = Math.ceil((new Date(s.expiresAt).getTime() - Date.now()) / 86400000);
