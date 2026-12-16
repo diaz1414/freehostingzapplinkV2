@@ -193,7 +193,8 @@ export async function handleServerAction(req: Request, user: UserRow, deployment
       if (!(err instanceof Ptero.PterodactylError && err.status === 404)) throw Errors.conflict(`Gagal menghapus server dari panel: ${err instanceof Error ? err.message : err}`, 'Could not delete the server from Pterodactyl.');
     }
     withTransaction(() => {
-      db.query('UPDATE deployments SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL').run(new Date().toISOString(), deploymentId, user.id);
+      const updated = db.query('UPDATE deployments SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL').run(new Date().toISOString(), deploymentId, user.id);
+      if (updated.changes === 0) return;
       const paid = db.query<{ id: number }, [number]>('SELECT id FROM paid_subscriptions WHERE deployment_id = ?').get(deploymentId);
       if (paid) db.query("UPDATE paid_subscriptions SET status = 'deleted', deleted_at = COALESCE(deleted_at, ?) WHERE id = ?").run(new Date().toISOString(), paid.id);
       else if (user.role !== 'admin') db.query('UPDATE users SET used_slots = MAX(0, used_slots - 1) WHERE id = ?').run(user.id);

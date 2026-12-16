@@ -437,7 +437,7 @@ export function OverviewPage() {
         </section>
       </div>
 
-      {/* ───────────── Deployment History ───────────── */}
+      {/* ───────────── My Servers ───────────── */}
       <section className="surface" aria-label={t('dash.history.title')}>
         <div className="flex flex-col gap-2 border-b border-border-hairline p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
           <div>
@@ -493,6 +493,13 @@ export function OverviewPage() {
                       {t('dash.history.open_panel')}
                     </a>
                   )}
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button type="button" className="btn btn-subtle btn-sm" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={13} />Start</button>
+                    <button type="button" className="btn btn-subtle btn-sm" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={13} />Stop</button>
+                    <button type="button" className="btn btn-subtle btn-sm" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={13} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
+                    <button type="button" className="btn btn-danger btn-sm" disabled={serverActionId === d.id} onClick={() => void runServerAction(d.id, 'delete')}><Trash2 size={13} />{lang === 'en' ? 'Delete' : 'Hapus'}</button>
+                  </div>
+                  {!user?.pteroClientApiKeySet && <Link to="/dashboard/settings" className="mt-2 block text-center text-[11px] text-warning">{lang === 'en' ? 'Connect API key for controls' : 'Hubungkan API key untuk kontrol server'}</Link>}
                 </li>
               ))}
             </ul>
@@ -530,14 +537,13 @@ export function OverviewPage() {
                         {formatDate(d.createdAt)} · {formatTime(d.createdAt)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        {panelUrl ? (
-                          <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-xs">
-                            {t('dash.history.open_panel')}
-                            <ArrowUpRight size={13} />
-                          </a>
-                        ) : (
-                          <span className="text-xs text-ink-dim">—</span>
-                        )}
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <button type="button" className="btn btn-subtle btn-xs" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={12} />Start</button>
+                          <button type="button" className="btn btn-subtle btn-xs" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={12} />Stop</button>
+                          <button type="button" className="btn btn-subtle btn-xs" disabled={!user?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={12} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
+                          <button type="button" className="btn btn-danger btn-xs" disabled={serverActionId === d.id} onClick={() => void runServerAction(d.id, 'delete')}><Trash2 size={12} />{lang === 'en' ? 'Delete' : 'Hapus'}</button>
+                          {panelUrl && <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-xs">{t('dash.history.open_panel')}<ArrowUpRight size={12} /></a>}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -549,7 +555,7 @@ export function OverviewPage() {
 
         <div className="flex items-start gap-2 border-t border-border-hairline px-5 py-3 text-[11px] leading-relaxed text-ink-dim sm:px-6">
           <TriangleAlert size={13} className="mt-0.5 shrink-0 text-warning" />
-          {t('dash.history.note')}
+          <span>{t('dash.history.note')}{!user?.pteroClientApiKeySet && <> · <Link to="/dashboard/settings" className="text-warning">{lang === 'en' ? 'Connect your Client API key for start/stop/reinstall.' : 'Hubungkan Client API key untuk start/stop/install ulang.'}</Link></>}</span>
         </div>
       </section>
     </div>
