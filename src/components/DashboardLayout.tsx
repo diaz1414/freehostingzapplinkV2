@@ -185,7 +185,7 @@ export function DashboardLayout() {
   );
 
   return (
-    <div className="min-h-dvh bg-obsidian text-ink">
+    <div className="min-h-dvh w-full overflow-x-clip bg-obsidian text-ink">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] border-r border-border-hairline bg-surface lg:block">{sidebar}</aside>
 
@@ -230,28 +230,32 @@ export function DashboardLayout() {
           </div>
 
           {/* Compact mobile navigation */}
-          <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border-hairline bg-obsidian/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur-xl lg:hidden">
+          <nav aria-label={lang === 'en' ? 'Dashboard navigation' : 'Navigasi dashboard'} className="fixed inset-x-0 bottom-0 z-40 grid min-w-0 grid-cols-5 border-t border-border-hairline bg-obsidian/98 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl lg:hidden">
             {navItems.filter((item) => ['/dashboard', '/dashboard/create', '/dashboard/catalog', '/dashboard/referral'].includes(item.to)).map((item) => {
               const Icon = item.icon;
+              const shortLabel = item.to === '/dashboard' ? (lang === 'en' ? 'Home' : 'Utama')
+                : item.to === '/dashboard/create' ? (lang === 'en' ? 'Create' : 'Buat')
+                  : item.to === '/dashboard/catalog' ? (lang === 'en' ? 'Buy' : 'Beli')
+                    : (lang === 'en' ? 'Invite' : 'Ajak');
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex min-h-[48px] flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors ${isActive
+                    `flex min-w-0 min-h-[50px] flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors ${isActive
                       ? 'text-accent'
                       : 'text-ink-muted hover:text-ink'
                     }`
                   }
                 >
                   <Icon size={17} />
-                  {t(item.labelKey)}
+                  <span className="max-w-full truncate px-0.5 leading-none">{shortLabel}</span>
                 </NavLink>
               );
             })}
-            <button type="button" onClick={() => setProfileOpen((v) => !v)} className={`flex min-h-[48px] flex-col items-center justify-center gap-1 text-[10px] font-semibold ${profileOpen ? 'text-accent' : 'text-ink-muted'}`}><UserRound size={17} />{lang === 'en' ? 'Profile' : 'Profil'}</button>
-          </div>
+            <button type="button" aria-label={lang === 'en' ? 'Profile menu' : 'Menu profil'} aria-expanded={profileOpen} onClick={() => setProfileOpen((v) => !v)} className={`flex min-w-0 min-h-[50px] flex-col items-center justify-center gap-1 text-[10px] font-semibold ${profileOpen ? 'text-accent' : 'text-ink-muted'}`}><UserRound size={17} /><span className="leading-none">{lang === 'en' ? 'Profile' : 'Profil'}</span></button>
+          </nav>
           {profileOpen && <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-50 min-w-48 border border-border-strong bg-surface p-2 shadow-xl lg:hidden">
             <Link to="/dashboard/settings" className="block px-3 py-2 text-sm hover:bg-surface-interactive">{t('dash.nav.settings')}</Link>
             {user.role === 'admin' && <Link to="/dashboard/admin" className="block px-3 py-2 text-sm hover:bg-surface-interactive">{t('dash.nav.admin')}</Link>}
@@ -269,7 +273,7 @@ export function DashboardLayout() {
         })}</div>}
 
         {/* Page content — Adsterra gate wraps all dashboard content (non-exempt users) */}
-        <main className="mx-auto w-full max-w-[1180px] px-3 py-5 pb-24 sm:px-5 sm:py-7 lg:px-7 lg:pb-7">
+        <main className="mx-auto min-w-0 w-full max-w-[1180px] overflow-x-clip px-3 py-5 pb-24 sm:px-5 sm:py-7 lg:px-7 lg:pb-7">
           <AdsterraGate>
             <Outlet />
           </AdsterraGate>

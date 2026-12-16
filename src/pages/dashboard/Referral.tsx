@@ -109,11 +109,11 @@ export function ReferralPage() {
       {/* Invite card */}
       <section className="surface relative overflow-hidden p-5 sm:p-7">
         <div className="dot-grid pointer-events-none absolute inset-0 opacity-50" aria-hidden="true" />
-        <div className="relative grid gap-6 lg:grid-cols-[1fr_1fr]">
-          <div>
+        <div className="relative grid min-w-0 gap-6 lg:grid-cols-[1fr_1fr]">
+          <div className="min-w-0">
             <p className="field-label">{t('dash.referral.code_label')}</p>
             <div className="flex items-stretch gap-2">
-              <div className="flex min-h-[52px] flex-1 items-center border border-accent/40 bg-accent-soft px-4">
+              <div className="flex min-h-[52px] min-w-0 flex-1 items-center border border-accent/40 bg-accent-soft px-4">
                 <span className="tabular truncate font-mono text-xl font-semibold tracking-[0.08em] text-accent sm:text-2xl">{code}</span>
               </div>
               <button type="button" className="btn btn-primary" onClick={() => copy('code', code)} aria-label={t('dash.referral.copy_code')}>
@@ -138,28 +138,28 @@ export function ReferralPage() {
           </div>
 
           {/* Reward visual */}
-          <div className="flex flex-col justify-center gap-3 border-t border-border-hairline pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+          <div className="min-w-0 flex flex-col justify-center gap-3 border-t border-border-hairline pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <span className="flex h-11 w-11 items-center justify-center border border-accent/40 bg-accent-soft text-accent">
                   <Gift size={20} />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <p className="text-sm font-semibold text-ink">{t('dash.referral.how_title')}</p>
                   <p className="text-[11px] text-ink-dim">Referrer + referee</p>
                 </div>
               </div>
-              <p className="tabular inline-flex items-center gap-1.5 text-2xl font-semibold text-ink">
+              <p className="tabular inline-flex shrink-0 items-center gap-1.5 text-xl font-semibold text-ink sm:text-2xl">
                 <XoinIcon size={20} accent />
                 +{stats?.referralBonusXoin ?? 5}
                 <span className="text-xs font-medium text-ink-muted">Xoin</span>
               </p>
             </div>
-            <ol className="space-y-2.5 text-sm leading-relaxed text-ink-muted">
+            <ol className="min-w-0 space-y-2.5 text-sm leading-relaxed text-ink-muted">
               {[t('dash.referral.how1'), t('dash.referral.how2'), t('dash.referral.how3', { cost: slotCost })].map((line, i) => (
-                <li key={i} className="flex gap-2.5">
+                <li key={i} className="flex min-w-0 gap-2.5">
                   <span className="tabular flex h-5 w-5 shrink-0 items-center justify-center border border-border-strong text-[10px] font-semibold text-accent">{i + 1}</span>
-                  <span>{line}</span>
+                  <span className="min-w-0 flex-1 break-words">{line}</span>
                 </li>
               ))}
             </ol>
