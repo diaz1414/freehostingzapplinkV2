@@ -173,6 +173,7 @@ export const en: Record<TranslationKey, string> = {
 
   'dash.nav.overview': 'Overview',
   'dash.nav.create': 'Create Server',
+  'dash.nav.catalog': 'Buy Server',
   'dash.nav.referral': 'Referral',
   'dash.nav.support': 'Support',
   'dash.nav.settings': 'Settings',

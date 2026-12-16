@@ -27,6 +27,18 @@ export function readPublicSettings(): PublicSettings {
     adsGloballyDisabled: getBoolSetting(SETTING_KEYS.adsGloballyDisabled, false),
     registrationOpen: getBoolSetting(SETTING_KEYS.registrationOpen, true),
     discordConfigured,
+    commerceEnabled: getBoolSetting(SETTING_KEYS.commerceEnabled, false),
+    topupsEnabled: getBoolSetting(SETTING_KEYS.topupsEnabled, false),
+    backupsEnabled: getBoolSetting(SETTING_KEYS.backupsEnabled, false),
+    topupMinRupiah: getIntSetting(SETTING_KEYS.topupMinRupiah, 10000),
+    xoinPerTenThousand: getIntSetting(SETTING_KEYS.xoinPerTenThousand, 100),
+    paidPackagesJson: getSetting(SETTING_KEYS.paidPackagesJson, JSON.stringify([
+      { name: 'Starter', price: 20000, memoryMb: 1024, cpuPercent: 100, diskMb: 10240 },
+      { name: 'Basic', price: 35000, memoryMb: 2048, cpuPercent: 150, diskMb: 20480 },
+      { name: 'Plus', price: 50000, memoryMb: 4096, cpuPercent: 250, diskMb: 40960 },
+      { name: 'Pro', price: 75000, memoryMb: 6144, cpuPercent: 350, diskMb: 61440 },
+    ])),
+    paidNodeId: getIntSetting(SETTING_KEYS.paidNodeId, 0),
   };
 }
 
@@ -52,6 +64,13 @@ export interface AdminSettingsInput {
   disableAdsForAdmin?: boolean;
   adsGloballyDisabled?: boolean;
   registrationOpen?: boolean;
+  commerceEnabled?: boolean;
+  topupsEnabled?: boolean;
+  backupsEnabled?: boolean;
+  topupMinRupiah?: number;
+  xoinPerTenThousand?: number;
+  paidPackagesJson?: string;
+  paidNodeId?: number;
 }
 
 function clampInt(n: unknown, min: number, max: number, fallback: number): number {
@@ -84,6 +103,20 @@ export function writeSettings(patch: AdminSettingsInput): PublicSettings {
   if (patch.disableAdsForAdmin !== undefined) setSetting(SETTING_KEYS.disableAdsForAdmin, patch.disableAdsForAdmin ? '1' : '0');
   if (patch.adsGloballyDisabled !== undefined) setSetting(SETTING_KEYS.adsGloballyDisabled, patch.adsGloballyDisabled ? '1' : '0');
   if (patch.registrationOpen !== undefined) setSetting(SETTING_KEYS.registrationOpen, patch.registrationOpen ? '1' : '0');
+  if (patch.commerceEnabled !== undefined) setSetting(SETTING_KEYS.commerceEnabled, patch.commerceEnabled ? '1' : '0');
+  if (patch.topupsEnabled !== undefined) setSetting(SETTING_KEYS.topupsEnabled, patch.topupsEnabled ? '1' : '0');
+  if (patch.backupsEnabled !== undefined) setSetting(SETTING_KEYS.backupsEnabled, patch.backupsEnabled ? '1' : '0');
+  num(SETTING_KEYS.topupMinRupiah, patch.topupMinRupiah, 1000, 10000000, 10000);
+  num(SETTING_KEYS.xoinPerTenThousand, patch.xoinPerTenThousand, 1, 1000000, 100);
+  num(SETTING_KEYS.paidNodeId, patch.paidNodeId, 0, 1000000, 0);
+  if (patch.paidPackagesJson !== undefined) {
+    try {
+      const packages = JSON.parse(patch.paidPackagesJson);
+      if (Array.isArray(packages) && packages.length === 4 && packages.every((p) => p && typeof p.name === 'string' && Number.isFinite(Number(p.price)) && Number(p.price) >= 20000 && Number.isFinite(Number(p.memoryMb)) && Number.isFinite(Number(p.cpuPercent)) && Number.isFinite(Number(p.diskMb)))) {
+        setSetting(SETTING_KEYS.paidPackagesJson, JSON.stringify(packages.map((p) => ({ name: p.name.slice(0, 32), price: Math.trunc(Number(p.price)), memoryMb: Math.trunc(Number(p.memoryMb)), cpuPercent: Math.trunc(Number(p.cpuPercent)), diskMb: Math.trunc(Number(p.diskMb)) }))));
+      }
+    } catch { /* Ignore invalid package JSON; keep the saved catalog. */ }
+  }
   return readPublicSettings();
 }
 

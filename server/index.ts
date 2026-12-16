@@ -44,6 +44,9 @@ import {
   handleEggMappings,
   handleCreateServer,
   handleDeployments,
+  handleBuyPaidServer,
+  handleListSubscriptions,
+  handleRenewSubscription,
   handleLandingStats,
 } from './routes/dashboard';
 import {
@@ -85,6 +88,7 @@ import {
 } from './routes/admin';
 import { wsOpen, wsClose, wsMessage, wsDrain, authenticateWsRequest, wsStats, type WsData } from './ws';
 import { prorate } from './util';
+import { maintainPaidSubscriptions } from './services/subscriptions';
 
 const log = createLogger('server');
 
@@ -211,6 +215,12 @@ async function handleApi(req: Request, url: URL, server: AppServer): Promise<Res
   }
   if (route === 'dashboard/servers' && method === 'POST') {
     return handleCreateServer(req, requireUser(req));
+  }
+  if (route === 'dashboard/paid-servers' && method === 'POST') return handleBuyPaidServer(req, requireUser(req));
+  if (route === 'dashboard/subscriptions' && method === 'GET') return handleListSubscriptions(requireUser(req));
+  if (seg[0] === 'dashboard' && seg[1] === 'subscriptions' && seg[2] && seg[3] === 'renew' && method === 'POST') {
+    const id = intParam(seg[2], 0);
+    if (id > 0) return handleRenewSubscription(req, requireUser(req), id);
   }
   if (route === 'dashboard/deployments' && method === 'GET') {
     return handleDeployments(requireUser(req));
@@ -420,6 +430,9 @@ async function fetchHandler(req: Request, server: AppServer): Promise<Response |
 /* ───────────── Bootstrap & serve ───────────── */
 
 await bootstrapDatabase();
+// Run at startup and every five minutes. Failures are logged and retried later.
+void maintainPaidSubscriptions();
+setInterval(() => { void maintainPaidSubscriptions(); }, 5 * 60 * 1000);
 
 const server = Bun.serve<WsData, never>({
   port: env.port,

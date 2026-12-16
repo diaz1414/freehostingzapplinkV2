@@ -15,6 +15,7 @@ import {
 import { createLogger } from '../logger';
 import type { DashboardOverview, LandingStats, SessionUser } from '@shared/types';
 import { validateServerName } from '@shared/validation';
+import { listSubscriptions, renewSubscription } from '../services/subscriptions';
 
 const log = createLogger('dashboard-routes');
 
@@ -127,6 +128,42 @@ export async function handleCreateServer(req: Request, user: UserRow): Promise<R
   const fresh = getDb().query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(user.id);
   log.info(`Deployment #${deployment.id} dibuat untuk user #${user.id} (${deployment.runtimeLabel}) di ${deployment.nodeName}`);
   return json({ deployment, user: fresh ? toSessionUser(fresh) : undefined }, { status: 201 });
+}
+
+export async function handleBuyPaidServer(req: Request, user: UserRow): Promise<Response> {
+  const settings = readPublicSettings();
+  if (!settings.commerceEnabled) throw Errors.conflict('Penjualan server berbayar belum diaktifkan admin.', 'Paid server sales are not enabled.');
+  if (settings.paidNodeId <= 0) throw Errors.conflict('Node berbayar belum dipilih admin.', 'The admin has not configured a paid node.');
+  const body = await readJson<{ serverName?: string; eggMappingId?: number; planIndex?: number }>(req);
+  const issue = validateServerName((body.serverName || '').trim());
+  if (issue) throw Errors.badRequest(issue.messageId, issue.messageEn, { field: 'serverName' });
+  const planIndex = Number(body.planIndex);
+  let plans: { name: string; price: number; memoryMb: number; cpuPercent: number; diskMb: number }[];
+  try { plans = JSON.parse(settings.paidPackagesJson); } catch { throw Errors.server('Konfigurasi paket berbayar tidak valid.'); }
+  const plan = plans[planIndex];
+  if (!plan || plans.length !== 4) throw Errors.badRequest('Pilih paket yang tersedia.', 'Choose an available plan.');
+  const xoin = Math.ceil(Number(plan.price) / 10000 * settings.xoinPerTenThousand);
+  const balance = getDb().query<{ xoin_balance: number }, [number]>('SELECT xoin_balance FROM users WHERE id = ?').get(user.id)?.xoin_balance ?? 0;
+  if (balance < xoin) throw Errors.badRequest(`Saldo kurang. Paket ini membutuhkan ${xoin} Xoin.`, `Insufficient balance. This plan costs ${xoin} Xoin.`, { code: 'INSUFFICIENT_XOIN', price: xoin });
+  const eggMappingId = Number(body.eggMappingId);
+  if (!Number.isInteger(eggMappingId) || eggMappingId <= 0) throw Errors.badRequest('Pilih runtime terlebih dahulu.', 'Choose a runtime first.');
+  const deployment = await deployServer(user, {
+    serverName: (body.serverName || '').trim(), eggMappingId, nodeId: settings.paidNodeId,
+    paidPlan: { name: plan.name, monthlyXoin: xoin, memoryMb: Number(plan.memoryMb), cpuPercent: Number(plan.cpuPercent), diskMb: Number(plan.diskMb) },
+  });
+  const subscription = getDb().query<{ id: number; expires_at: string }, [number]>('SELECT id, expires_at FROM paid_subscriptions WHERE deployment_id = ?').get(deployment.id);
+  const fresh = getDb().query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(user.id);
+  return json({ deployment, subscription: subscription && { id: subscription.id, expiresAt: subscription.expires_at, monthlyXoin: xoin }, user: fresh ? toSessionUser(fresh) : undefined }, { status: 201 });
+}
+
+export function handleListSubscriptions(user: UserRow): Response {
+  return json({ subscriptions: listSubscriptions(user.id) });
+}
+
+export async function handleRenewSubscription(req: Request, user: UserRow, subscriptionId: number): Promise<Response> {
+  const result = await renewSubscription(user, subscriptionId);
+  const fresh = getDb().query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(user.id);
+  return json({ renewal: result, user: fresh ? toSessionUser(fresh) : undefined });
 }
 
 export function handleDeployments(user: UserRow): Response {

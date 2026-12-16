@@ -13,6 +13,7 @@ export interface DeployInput {
   serverName: string;
   eggMappingId: number;
   nodeId?: number;
+  paidPlan?: { name: string; monthlyXoin: number; memoryMb: number; cpuPercent: number; diskMb: number };
 }
 
 /**
@@ -40,7 +41,7 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
   const pteroNestId = Number(eggRow.ptero_nest_id);
 
   const isAdmin = user.role === 'admin';
-  if (!isAdmin) {
+  if (!isAdmin && !input.paidPlan) {
     const fresh = db.query<UserRow, [number]>('SELECT * FROM users WHERE id = ?').get(user.id);
     if (!fresh) throw Errors.unauthorized();
     const available = fresh.max_slots - fresh.used_slots;
@@ -103,7 +104,10 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
       const clean: Record<string, string> = {};
       for (const [k, v] of Object.entries(parsed)) {
-        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) clean[k] = String(v ?? '');
+        // An empty admin override must not erase a valid egg default. In
+        // particular, Pterodactyl rejects an empty required "Command Run".
+        const value = String(v ?? '').trim();
+        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) && value) clean[k] = value;
       }
       return Object.keys(clean).length > 0 ? clean : null;
     } catch {
@@ -154,11 +158,11 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
       dockerImage,
       startup,
       environment,
-      memoryMb: settings.defaultMemoryMb,
+      memoryMb: input.paidPlan?.memoryMb ?? settings.defaultMemoryMb,
       swapMb: settings.defaultSwapMb,
-      diskMb: settings.defaultDiskMb,
+      diskMb: input.paidPlan?.diskMb ?? settings.defaultDiskMb,
       io: settings.defaultIoBlock,
-      cpuPercent: settings.defaultCpuPercent,
+      cpuPercent: input.paidPlan?.cpuPercent ?? settings.defaultCpuPercent,
       databases: settings.defaultDatabases,
       allocations: Math.max(1, settings.defaultAllocations),
       backups: settings.defaultBackups,
@@ -184,12 +188,19 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
 
   const deploymentId = withTransaction(() => {
     // Re-check the slot inside the transaction for atomicity.
-    if (!isAdmin) {
+    if (!isAdmin && !input.paidPlan) {
       const current = db.query<{ max_slots: number; used_slots: number }, [number]>('SELECT max_slots, used_slots FROM users WHERE id = ?').get(user.id);
       if (!current || current.max_slots - current.used_slots < 1) {
         throw Errors.forbidden('Slot deploy habis.', 'No deploy slots left.');
       }
       db.query('UPDATE users SET used_slots = used_slots + 1 WHERE id = ?').run(user.id);
+    }
+    if (input.paidPlan) {
+      const wallet = db.query<{ xoin_balance: number }, [number]>('SELECT xoin_balance FROM users WHERE id = ?').get(user.id);
+      if (!wallet || wallet.xoin_balance < input.paidPlan.monthlyXoin) {
+        throw Errors.badRequest(`Saldo Xoin tidak cukup. Paket ini membutuhkan ${input.paidPlan.monthlyXoin} Xoin.`, `Not enough Xoin. This plan costs ${input.paidPlan.monthlyXoin} Xoin.`, { code: 'INSUFFICIENT_XOIN' });
+      }
+      db.query('UPDATE users SET xoin_balance = xoin_balance - ? WHERE id = ?').run(input.paidPlan.monthlyXoin, user.id);
     }
     const res = db
       .query(
@@ -209,10 +220,20 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
         alloc.allocationId,
         alloc.ip,
         alloc.port,
-        settings.defaultMemoryMb,
-        settings.defaultCpuPercent,
-        settings.defaultDiskMb,
+        input.paidPlan?.memoryMb ?? settings.defaultMemoryMb,
+        input.paidPlan?.cpuPercent ?? settings.defaultCpuPercent,
+        input.paidPlan?.diskMb ?? settings.defaultDiskMb,
       );
+    if (input.paidPlan) {
+      const expiry = new Date();
+      const day = expiry.getUTCDate();
+      expiry.setUTCDate(1);
+      expiry.setUTCMonth(expiry.getUTCMonth() + 1);
+      const lastDay = new Date(Date.UTC(expiry.getUTCFullYear(), expiry.getUTCMonth() + 1, 0)).getUTCDate();
+      expiry.setUTCDate(Math.min(day, lastDay));
+      db.query('INSERT INTO paid_subscriptions (deployment_id, user_id, plan_name, monthly_xoin, expires_at) VALUES (?, ?, ?, ?, ?)')
+        .run(Number(res.lastInsertRowid), user.id, input.paidPlan.name, input.paidPlan.monthlyXoin, expiry.toISOString());
+    }
     return Number(res.lastInsertRowid);
   });
 

@@ -73,6 +73,11 @@ export function TosPage() {
             <p>Although the Service is offered free of charge for its lifetime, we do NOT guarantee availability, uptime, performance, or data persistence. Servers may experience interruptions, over-allocation, maintenance, or irrecoverable data loss.</p>
             <p>Server instances, databases, and files may be suspended or deleted without prior notice, including but not limited to: capacity constraints, abuse detection, policy changes, or infrastructure failures. Keep independent backups of everything that matters to you.</p>
           </Clause>
+          <Clause n="02A" title="Paid Monthly Plans">
+            <p>Paid plans have monthly billing, published limits, and renewal dates shown before checkout. Payment does not guarantee uninterrupted service unless a written SLA says otherwise. Cancellation and refund terms will be shown before purchase. Paid servers use capacity assigned to paid plans.</p>
+            <p>Purchased Xoin is credited after payment confirmation and is not redeemable for cash. Refunds or chargebacks may reverse the related Xoin or cancel a paid service.</p>
+            <p>We remind you when a renewal is due within three days. You may renew at any time using Xoin; early renewal extends the current expiry, while renewal during the grace period starts from payment time. An unpaid expired server is suspended, retained for seven days, then automatically deleted.</p>
+          </Clause>
           <Clause n="03" title="Account Eligibility & Security">
             <p>You must provide accurate information when registering and keep your login credentials secret. One account per person unless otherwise permitted. You are responsible for all activity performed under your account.</p>
             <p>Discord OAuth2 sign-in is offered as a convenience; if you do not enable it, use manual email/password authentication.</p>
@@ -108,6 +113,11 @@ export function TosPage() {
           <Clause n="02" title="Gratis Seumur Hidup — Tanpa Jaminan">
             <p>Meskipun Layanan ditawarkan gratis seumur hidup, kami TIDAK menjamin ketersediaan, uptime, performa, atau penyimpanan data. Server dapat mengalami gangguan, over-alokasi, maintenance, atau kehilangan data permanen.</p>
             <p>Instance server, database, dan file dapat dihentikan atau dihapus tanpa pemberitahuan sebelumnya, termasuk namun tidak terbatas pada: keterbatasan kapasitas, deteksi penyalahgunaan, perubahan kebijakan, atau kegagalan infrastruktur. Simpan backup mandiri untuk semua yang penting bagimu.</p>
+          </Clause>
+          <Clause n="02A" title="Paket Berbayar Bulanan">
+            <p>Paket berbayar memiliki tagihan bulanan, batas spek, dan tanggal perpanjangan yang ditampilkan sebelum pembayaran. Pembayaran tidak menjamin layanan tanpa gangguan kecuali terdapat SLA tertulis. Ketentuan pembatalan dan refund ditampilkan sebelum pembelian. Server berbayar memakai kapasitas yang dialokasikan untuk paket berbayar.</p>
+            <p>Xoin yang dibeli masuk setelah pembayaran terkonfirmasi dan tidak dapat diuangkan. Refund atau chargeback dapat membatalkan Xoin terkait atau layanan berbayar.</p>
+            <p>Pengingat dikirim saat waktu perpanjangan tersisa tiga hari. Kamu bisa memperpanjang kapan saja memakai Xoin; perpanjangan lebih awal menambah durasi dari jatuh tempo saat ini, sedangkan perpanjangan selama masa tenggang dimulai dari waktu pembayaran. Server kedaluwarsa yang belum dibayar akan disuspend, disimpan tujuh hari, lalu dihapus otomatis.</p>
           </Clause>
           <Clause n="03" title="Kelayakan & Keamanan Akun">
             <p>Kamu wajib memberikan informasi yang akurat saat mendaftar dan menjaga kerahasiaan kredensial login. Satu akun per orang kecuali diizinkan sebaliknya. Kamu bertanggung jawab atas seluruh aktivitas yang dilakukan melalui akunmu.</p>
@@ -176,6 +186,7 @@ export function PrivacyPage() {
               <li><strong className="text-ink">Referral attribution:</strong> referral codes, clicks/visits (IP, fingerprint hash, user agent, timestamp), referred account, validation status (valid/flagged), and Xoin awarded.</li>
               <li><strong className="text-ink">Deployment history:</strong> server name, clean runtime label, node, allocation IP:Port, limits, and creation timestamp for servers created through Zapplink.</li>
               <li><strong className="text-ink">Support ticket data:</strong> subject, category, messages, and uploaded attachments (JPG/PNG/WEBP, max 3 per ticket/message, max 2 MB each).</li>
+              <li><strong className="text-ink">Payments, when enabled:</strong> top up amount, Xoin credited, invoice and provider transaction references, and payment status. WijayaPay receives the fields needed to process and confirm payments; Zapplink does not collect banking credentials.</li>
             </ul>
           </Clause>
           <Clause n="02" title="How We Use Data">
@@ -183,6 +194,7 @@ export function PrivacyPage() {
           </Clause>
           <Clause n="03" title="Sharing & Third Parties">
             <p>We share the minimum technically required data with our Pterodactyl panel (generated Pterodactyl user identity when creating your account and servers) and with Discord (if you choose Discord OAuth2).</p>
+            <p>When top ups are enabled, transaction reference, amount, payment channel, and callback details are shared with WijayaPay to create and confirm payments.</p>
             <p>Adsterra ad scripts are loaded on the dashboard to fund the free service. Their own privacy policies govern any data those scripts process. We do not sell personal data.</p>
           </Clause>
           <Clause n="04" title="Retention">
@@ -209,6 +221,7 @@ export function PrivacyPage() {
               <li><strong className="text-ink">Atribusi referral:</strong> kode referral, klik/kunjungan (IP, hash fingerprint, user agent, waktu), akun yang direferensikan, status validasi (valid/flagged), dan Xoin yang diberikan.</li>
               <li><strong className="text-ink">Riwayat deployment:</strong> nama server, label runtime bersih, node, alokasi IP:Port, limit, dan waktu pembuatan server yang dibuat lewat Zapplink.</li>
               <li><strong className="text-ink">Data tiket support:</strong> subjek, kategori, pesan, dan lampiran yang diunggah (JPG/PNG/WEBP, maks 3 per tiket/pesan, maks 2 MB per gambar).</li>
+              <li><strong className="text-ink">Pembayaran, jika diaktifkan:</strong> nominal top up, Xoin yang diberikan, referensi invoice dan transaksi provider, serta status pembayaran. WijayaPay menerima data yang diperlukan untuk memproses dan mengonfirmasi pembayaran; Zapplink tidak mengumpulkan kredensial perbankan.</li>
             </ul>
           </Clause>
           <Clause n="02" title="Cara Kami Menggunakan Data">
@@ -216,6 +229,7 @@ export function PrivacyPage() {
           </Clause>
           <Clause n="03" title="Berbagi & Pihak Ketiga">
             <p>Kami membagikan data minimum yang dibutuhkan secara teknis ke panel Pterodactyl (identitas user Pterodactyl yang dihasilkan saat membuat akun dan server) dan ke Discord (jika kamu memilih Discord OAuth2).</p>
+            <p>Jika top up diaktifkan, referensi transaksi, nominal, kanal pembayaran, dan detail callback dibagikan ke WijayaPay untuk membuat dan mengonfirmasi pembayaran.</p>
             <p>Script iklan Adsterra dimuat di dashboard untuk mendanai layanan gratis. Kebijakan privasi Adsterra sendiri mengatur data yang diproses script tersebut. Kami tidak menjual data pribadi.</p>
           </Clause>
           <Clause n="04" title="Penyimpanan">

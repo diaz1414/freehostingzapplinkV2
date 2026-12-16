@@ -487,6 +487,19 @@ export async function createServer(input: CreateServerInput): Promise<PteroServe
   return res.attributes;
 }
 
+/** Server lifecycle operations used by paid subscription expiry/renewal. */
+export async function suspendServer(serverId: number): Promise<void> {
+  await request('POST', `/servers/${serverId}/suspend`, {});
+}
+
+export async function unsuspendServer(serverId: number): Promise<void> {
+  await request('POST', `/servers/${serverId}/unsuspend`, {});
+}
+
+export async function deleteServer(serverId: number): Promise<void> {
+  await request('DELETE', `/servers/${serverId}`);
+}
+
 /** Helper: paginate through any list endpoint. */
 async function listAll<T>(pathname: string, perPage = 50): Promise<T[]> {
   const out: T[] = [];

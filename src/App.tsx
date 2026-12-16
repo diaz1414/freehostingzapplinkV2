@@ -11,6 +11,7 @@ import { TosPage, PrivacyPage } from '@/pages/Legal';
 import { AuthPage } from '@/pages/Auth';
 import { OverviewPage } from '@/pages/dashboard/Overview';
 import { CreateServerPage } from '@/pages/dashboard/CreateServer';
+import { CatalogPage } from '@/pages/dashboard/Catalog';
 import { ReferralPage } from '@/pages/dashboard/Referral';
 import { SettingsPage } from '@/pages/dashboard/Settings';
 import { SupportPage } from '@/pages/dashboard/Support';
@@ -62,6 +63,7 @@ export function AppRoutes() {
         >
           <Route index element={<OverviewPage />} />
           <Route path="create" element={<CreateServerPage />} />
+          <Route path="catalog" element={<CatalogPage />} />
           <Route path="referral" element={<ReferralPage />} />
           <Route path="support" element={<SupportPage />} />
           <Route path="settings" element={<SettingsPage />} />

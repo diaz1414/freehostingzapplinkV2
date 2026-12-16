@@ -30,6 +30,13 @@ interface AdminSettingsShape {
   disableAdsForAdmin: boolean;
   adsGloballyDisabled: boolean;
   registrationOpen: boolean;
+  commerceEnabled: boolean;
+  topupsEnabled: boolean;
+  backupsEnabled: boolean;
+  topupMinRupiah: number;
+  xoinPerTenThousand: number;
+  paidPackagesJson: string;
+  paidNodeId: number;
 }
 
 interface NodeInfo {
@@ -92,6 +99,13 @@ export function AdminSystem() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!data) return;
+    try {
+      const packages = JSON.parse(data.paidPackagesJson);
+      if (!Array.isArray(packages) || packages.length !== 4 || packages.some((p) => !p?.name || Number(p.price) < 20000 || !Number(p.memoryMb) || !Number(p.cpuPercent) || !Number(p.diskMb))) throw new Error();
+    } catch {
+      toast.error(lang === 'en' ? 'Enter valid JSON containing four packages (minimum Rp20,000).' : 'Isi JSON valid berisi empat paket (minimum Rp20.000).');
+      return;
+    }
     setSaving(true);
     setSaved(false);
     try {
@@ -115,6 +129,13 @@ export function AdminSystem() {
         disableAdsForAdmin: data.disableAdsForAdmin,
         adsGloballyDisabled: data.adsGloballyDisabled,
         registrationOpen: data.registrationOpen,
+        commerceEnabled: data.commerceEnabled,
+        topupsEnabled: data.topupsEnabled,
+        backupsEnabled: data.backupsEnabled,
+        topupMinRupiah: data.topupMinRupiah,
+        xoinPerTenThousand: data.xoinPerTenThousand,
+        paidPackagesJson: data.paidPackagesJson,
+        paidNodeId: data.paidNodeId,
       };
       if (apiKey.trim()) body.pteroApiKey = apiKey.trim();
       await apiFetch('/api/admin/settings', { method: 'PUT', body });
@@ -177,6 +198,23 @@ export function AdminSystem() {
       <div>
         <h2 className="display-title text-lg text-ink">{t('dash.admin.system.title')}</h2>
       </div>
+
+      {/* Pterodactyl */}
+      <section className="surface p-5 sm:p-6">
+        <div className="flex items-center gap-2"><Server size={16} className="text-accent" /><h3 className="text-sm font-semibold text-ink">{lang === 'en' ? 'Paid plans, Xoin top ups & backups' : 'Paket berbayar, top up Xoin & backup'}</h3></div>
+        <p className="mt-2 text-xs text-ink-dim">{lang === 'en' ? 'These settings prepare the launch catalog. Checkout and backup actions remain unavailable until WijayaPay, paid nodes, and backup storage are connected.' : 'Pengaturan ini menyiapkan katalog. Checkout dan aksi backup tetap belum tersedia sampai WijayaPay, node berbayar, dan storage backup terhubung.'}</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label className="flex items-center justify-between gap-3 text-sm"><span>{lang === 'en' ? 'Enable paid server catalog' : 'Aktifkan katalog server berbayar'}</span><input type="checkbox" checked={data.commerceEnabled} onChange={(e) => patch({ commerceEnabled: e.target.checked })} /></label>
+          <label className="flex items-center justify-between gap-3 text-sm"><span>{lang === 'en' ? 'Enable Xoin top ups' : 'Aktifkan top up Xoin'}</span><input type="checkbox" checked={data.topupsEnabled} onChange={(e) => patch({ topupsEnabled: e.target.checked })} /></label>
+          <label className="flex items-center justify-between gap-3 text-sm"><span>{lang === 'en' ? 'Enable server backups' : 'Aktifkan backup server'}</span><input type="checkbox" checked={data.backupsEnabled} onChange={(e) => patch({ backupsEnabled: e.target.checked })} /></label>
+          <NumberField label={lang === 'en' ? 'Minimum top up' : 'Minimum top up'} id="topup-min" value={data.topupMinRupiah} onChange={(n) => patch({ topupMinRupiah: n })} min={1000} suffix="IDR" />
+          <NumberField label={lang === 'en' ? 'Xoin per Rp10,000' : 'Xoin per Rp10.000'} id="topup-rate" value={data.xoinPerTenThousand} onChange={(n) => patch({ xoinPerTenThousand: n })} min={1} suffix="Xoin" />
+          <NumberField label={lang === 'en' ? 'Paid Pterodactyl node ID' : 'ID node Pterodactyl berbayar'} id="paid-node" value={data.paidNodeId} onChange={(n) => patch({ paidNodeId: n })} min={0} />
+          <div className="sm:col-span-2"><label className="field-label" htmlFor="paid-packages">{lang === 'en' ? 'Four monthly server packages (JSON)' : 'Empat paket server bulanan (JSON)'}</label><textarea id="paid-packages" className="input min-h-40 font-mono text-xs" value={data.paidPackagesJson} onChange={(e) => patch({ paidPackagesJson: e.target.value })} spellCheck={false} /></div>
+        </div>
+        <p className="mt-3 text-xs text-ink-dim">{lang === 'en' ? 'Suggested launch rate: Rp10,000 = 100 Xoin; paid plans start at Rp20,000/month. Configure plan limits and separate paid Pterodactyl nodes before enabling sales.' : 'Usulan awal: Rp10.000 = 100 Xoin; paket mulai Rp20.000/bulan. Atur spek paket dan node Pterodactyl berbayar sebelum mengaktifkan penjualan.'}</p>
+        <p className="mt-2 text-xs text-warning">{lang === 'en' ? 'The Pterodactyl application key must also have server suspend, unsuspend, and delete permissions for the expiry policy to complete.' : 'API key aplikasi Pterodactyl juga harus punya izin suspend, unsuspend, dan hapus server agar kebijakan kedaluwarsa berjalan tuntas.'}</p>
+      </section>
 
       {/* Pterodactyl */}
       <section className="surface p-5 sm:p-6">

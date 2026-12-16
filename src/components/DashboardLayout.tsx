@@ -11,8 +11,8 @@ import {
   ExternalLink,
   ArrowRight,
   TriangleAlert,
-  Menu,
-  X,
+  ShoppingBag,
+  UserRound,
 } from 'lucide-react';
 import { LogoIcon, BrandWordmark } from './BrandMark';
 import { LangSwitcher } from './LangSwitcher';
@@ -22,6 +22,7 @@ import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { apiFetch } from '@/lib/api';
 import type { Ticket } from '@shared/types';
 import { AdsterraGate } from './AdsterraGate';
+import { XoinIcon } from './XoinIcon';
 
 interface NavDef {
   to: string;
@@ -34,6 +35,7 @@ interface NavDef {
 const NAV: NavDef[] = [
   { to: '/dashboard', labelKey: 'dash.nav.overview', icon: LayoutDashboard, end: true },
   { to: '/dashboard/create', labelKey: 'dash.nav.create', icon: PlusSquare },
+  { to: '/dashboard/catalog', labelKey: 'dash.nav.catalog', icon: ShoppingBag },
   { to: '/dashboard/referral', labelKey: 'dash.nav.referral', icon: Gift },
   { to: '/dashboard/support', labelKey: 'dash.nav.support', icon: LifeBuoy },
   { to: '/dashboard/settings', labelKey: 'dash.nav.settings', icon: Settings },
@@ -97,14 +99,14 @@ function SidebarLink({ item, onNavigate }: { item: NavDef; onNavigate?: () => vo
 
 export function DashboardLayout() {
   const { user, logout, settings } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const { openMy, openAdmin } = useTicketNotice();
 
   useEffect(() => {
-    setMobileOpen(false);
+    setProfileOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
 
@@ -172,37 +174,14 @@ export function DashboardLayout() {
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] border-r border-border-hairline bg-surface lg:block">{sidebar}</aside>
 
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-[90] lg:hidden" role="dialog" aria-modal="true">
-          <div className="absolute inset-0 bg-obsidian/80 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] border-r border-border-strong bg-surface animate-fade-in">
-            <button
-              type="button"
-              aria-label={t('common.close')}
-              className="absolute right-3 top-4 z-10 flex h-9 w-9 items-center justify-center text-ink-muted hover:text-ink"
-              onClick={() => setMobileOpen(false)}
-            >
-              <X size={18} />
-            </button>
-            {sidebar}
-          </aside>
-        </div>
-      )}
-
       <div className="lg:pl-[252px]">
         {/* Top bar */}
         <header className="sticky top-0 z-30 border-b border-border-hairline bg-obsidian/88 backdrop-blur-xl">
           <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-5 lg:px-7">
             <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon lg:hidden"
-                aria-label="Open dashboard menu"
-                onClick={() => setMobileOpen(true)}
-              >
-                <Menu size={18} />
-              </button>
+              <Link to="/dashboard/settings" className="flex items-center gap-2 lg:hidden" aria-label={t('dash.topbar.signed_in_as', { username: user.username })}>
+                <UserAvatar username={user.username} avatarUrl={user.avatarUrl} discordLinked={Boolean(user.discordId)} showDiscordRing size={32} />
+              </Link>
               <Link to="/dashboard/settings" className="flex min-w-0 items-center gap-2" aria-label={t('dash.topbar.signed_in_as', { username: user.username })}>
                 <UserAvatar username={user.username} avatarUrl={user.avatarUrl} discordLinked={Boolean(user.discordId)} showDiscordRing size={32} className="hidden sm:inline-flex" />
                 <div className="hidden min-w-0 flex-col sm:flex">
@@ -214,19 +193,20 @@ export function DashboardLayout() {
             </div>
 
             <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 border border-border-hairline bg-surface px-2.5 py-1.5 text-xs font-semibold tabular"><XoinIcon size={15} />{user.xoinBalance}<span className="hidden sm:inline">Xoin</span></span>
               <LangSwitcher className="sm:hidden" />
               {panelUrl ? (
-                <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+                <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm hidden sm:inline-flex">
                   <ExternalLink size={14} />
                   <span className="hidden xs:inline sm:inline">{t('dash.topbar.panel')}</span>
                 </a>
               ) : (
-                <span className="badge hidden sm:inline-flex" title="Pterodactyl panel URL not configured">
+                <span className="badge hidden" title="Pterodactyl panel URL not configured">
                   <TriangleAlert size={12} className="text-warning" />
                   {t('dash.topbar.panel')}
                 </span>
               )}
-              <Link to="/dashboard/create" className="btn btn-primary btn-sm">
+              <Link to="/dashboard/create" className="btn btn-primary btn-sm hidden sm:inline-flex">
                 <PlusSquare size={14} />
                 <span className="hidden sm:inline">{t('dash.topbar.new_server')}</span>
                 <span className="sm:hidden">{t('dash.nav.create')}</span>
@@ -234,9 +214,9 @@ export function DashboardLayout() {
             </div>
           </div>
 
-          {/* Mobile sub-navigation pill strip */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-border-hairline px-3 py-2 lg:hidden">
-            {navItems.map((item) => {
+          {/* Compact mobile navigation */}
+          <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border-hairline bg-obsidian/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur-xl lg:hidden">
+            {navItems.filter((item) => ['/dashboard', '/dashboard/create', '/dashboard/catalog', '/dashboard/referral'].includes(item.to)).map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
@@ -244,22 +224,28 @@ export function DashboardLayout() {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex min-h-[38px] shrink-0 items-center gap-1.5 border px-3 text-[12px] font-semibold transition-colors ${isActive
-                      ? 'border-accent bg-accent text-obsidian'
-                      : 'border-border-hairline bg-surface text-ink-muted hover:border-border-strong hover:text-ink'
+                    `flex min-h-[48px] flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors ${isActive
+                      ? 'text-accent'
+                      : 'text-ink-muted hover:text-ink'
                     }`
                   }
                 >
-                  <Icon size={14} />
+                  <Icon size={17} />
                   {t(item.labelKey)}
                 </NavLink>
               );
             })}
+            <button type="button" onClick={() => setProfileOpen((v) => !v)} className={`flex min-h-[48px] flex-col items-center justify-center gap-1 text-[10px] font-semibold ${profileOpen ? 'text-accent' : 'text-ink-muted'}`}><UserRound size={17} />{lang === 'en' ? 'Profile' : 'Profil'}</button>
           </div>
+          {profileOpen && <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-50 min-w-48 border border-border-strong bg-surface p-2 shadow-xl lg:hidden">
+            <Link to="/dashboard/settings" className="block px-3 py-2 text-sm hover:bg-surface-interactive">{t('dash.nav.settings')}</Link>
+            {user.role === 'admin' && <Link to="/dashboard/admin" className="block px-3 py-2 text-sm hover:bg-surface-interactive">{t('dash.nav.admin')}</Link>}
+            <button type="button" className="w-full px-3 py-2 text-left text-sm text-danger hover:bg-surface-interactive" onClick={handleLogout}>{t('nav.signout')}</button>
+          </div>}
         </header>
 
         {/* Page content — Adsterra gate wraps all dashboard content (non-exempt users) */}
-        <main className="mx-auto w-full max-w-[1180px] px-3 py-5 sm:px-5 sm:py-7 lg:px-7">
+        <main className="mx-auto w-full max-w-[1180px] px-3 py-5 pb-24 sm:px-5 sm:py-7 lg:px-7 lg:pb-7">
           <AdsterraGate>
             <Outlet />
           </AdsterraGate>

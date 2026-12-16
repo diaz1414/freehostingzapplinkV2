@@ -97,6 +97,22 @@ export function initSchema(): void {
     );
     CREATE INDEX IF NOT EXISTS idx_deployments_user ON deployments(user_id);
 
+    CREATE TABLE IF NOT EXISTS paid_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      deployment_id INTEGER NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL,
+      plan_name TEXT NOT NULL,
+      monthly_xoin INTEGER NOT NULL,
+      expires_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','suspended','deleted')),
+      suspended_at TEXT,
+      deleted_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (deployment_id) REFERENCES deployments(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_paid_subscriptions_due ON paid_subscriptions(status, expires_at);
+
     CREATE TABLE IF NOT EXISTS referral_clicks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       referrer_user_id INTEGER NOT NULL,

@@ -172,6 +172,7 @@ export const id = {
 
   'dash.nav.overview': 'Ringkasan',
   'dash.nav.create': 'Buat Server',
+  'dash.nav.catalog': 'Beli Server',
   'dash.nav.referral': 'Referral',
   'dash.nav.support': 'Tiket',
   'dash.nav.settings': 'Pengaturan',

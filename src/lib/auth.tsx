@@ -22,6 +22,13 @@ export interface PublicSettings {
   adsGloballyDisabled: boolean;
   registrationOpen: boolean;
   discordConfigured: boolean;
+  commerceEnabled: boolean;
+  topupsEnabled: boolean;
+  backupsEnabled: boolean;
+  topupMinRupiah: number;
+  xoinPerTenThousand: number;
+  paidPackagesJson: string;
+  paidNodeId: number;
 }
 
 interface AuthContextValue {

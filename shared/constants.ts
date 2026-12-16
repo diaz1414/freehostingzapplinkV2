@@ -46,6 +46,13 @@ export const SETTING_KEYS = {
   adsGloballyDisabled: 'ads_globally_disabled',
   registrationOpen: 'registration_open',
   landingMetrics: 'landing_metrics_json',
+  commerceEnabled: 'commerce_enabled',
+  topupsEnabled: 'topups_enabled',
+  backupsEnabled: 'backups_enabled',
+  topupMinRupiah: 'topup_min_rupiah',
+  xoinPerTenThousand: 'xoin_per_ten_thousand',
+  paidPackagesJson: 'paid_packages_json',
+  paidNodeId: 'paid_node_id',
 } as const;
 
 export interface PublicSettings {
@@ -70,6 +77,13 @@ export interface PublicSettings {
   adsGloballyDisabled: boolean;
   registrationOpen: boolean;
   discordConfigured: boolean;
+  commerceEnabled: boolean;
+  topupsEnabled: boolean;
+  backupsEnabled: boolean;
+  topupMinRupiah: number;
+  xoinPerTenThousand: number;
+  paidPackagesJson: string;
+  paidNodeId: number;
 }
 
 /** Compute the daily Xoin reward for the user's NEXT/current claim. */
