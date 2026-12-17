@@ -13,6 +13,7 @@ import {
   KeyRound,
   MemoryStick,
   PlusSquare,
+  Search,
   Server,
   TriangleAlert,
 } from 'lucide-react';
@@ -76,6 +77,7 @@ export function CreateServerPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [serverName, setServerName] = useState('');
   const [eggId, setEggId] = useState<number | null>(null);
+  const [runtimeQuery, setRuntimeQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -109,6 +111,11 @@ export function CreateServerPage() {
   const available = isAdmin ? 'unlimited' : typeof user.availableSlots === 'number' ? user.availableSlots : 0;
   const slotCost = settings?.slotCostXoin ?? 15;
   const noSlot = !isAdmin && (available as number) < 1;
+  const visibleRuntimes = (runtimes || []).filter((runtime) => {
+    const description = lang === 'en' ? runtime.descriptionEn || runtime.descriptionId : runtime.descriptionId || runtime.descriptionEn;
+    const query = runtimeQuery.trim().toLocaleLowerCase();
+    return !query || `${runtime.label} ${description}`.toLocaleLowerCase().includes(query);
+  });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -303,6 +310,11 @@ export function CreateServerPage() {
               <p className="card-eyebrow">{t('dash.create.runtime')}</p>
               <p className="mt-1.5 text-xs text-ink-dim">{t('dash.create.runtime_hint')}</p>
 
+              {runtimes && runtimes.length > 4 && <label className="relative mt-4 block">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-dim" />
+                <input type="search" className="input w-full pl-9" value={runtimeQuery} onChange={(e) => setRuntimeQuery(e.target.value)} placeholder={lang === 'en' ? 'Search runtimes…' : 'Cari runtime…'} aria-label={lang === 'en' ? 'Search runtimes' : 'Cari runtime'} />
+              </label>}
+
               {runtimes === null ? (
                 <div className="mt-4 flex items-center gap-2 text-sm text-ink-muted">
                   <Spinner size={15} /> {t('common.loading')}
@@ -312,8 +324,8 @@ export function CreateServerPage() {
                   {t('dash.create.runtime_empty')}
                 </div>
               ) : (
-                <div className="mt-4 grid gap-px bg-border-hairline sm:grid-cols-2">
-                  {runtimes.map((rt) => {
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {visibleRuntimes.map((rt) => {
                     const active = eggId === rt.id;
                     const desc = lang === 'en' ? rt.descriptionEn || rt.descriptionId : rt.descriptionId || rt.descriptionEn;
                     return (
@@ -324,23 +336,24 @@ export function CreateServerPage() {
                         aria-checked={active}
                         onClick={() => setEggId(rt.id)}
                         disabled={busy}
-                        className={`flex h-full flex-col items-start gap-2 p-4 text-left transition-colors ${active ? 'bg-accent-soft ring-1 ring-inset ring-accent' : 'bg-obsidian hover:bg-surface-raised'
+                        className={`flex min-h-36 min-w-0 flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors sm:p-5 ${active ? 'border-accent bg-accent-soft shadow-[0_0_0_1px_var(--color-accent)]' : 'border-border-hairline bg-obsidian hover:border-border-strong hover:bg-surface-raised'
                           }`}
                       >
                         <div className="flex w-full items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-2">
                             <Cpu size={16} className={active ? 'text-accent' : 'text-ink-dim'} />
-                            <span className="font-mono text-sm font-semibold text-ink">{rt.label}</span>
+                            <span className="break-words text-sm font-semibold text-ink sm:text-base">{rt.label}</span>
                           </span>
                           <span className={`flex h-4 w-4 items-center justify-center border ${active ? 'border-accent bg-accent' : 'border-border-strong'}`}>
                             {active && <Check size={12} className="text-obsidian" strokeWidth={3} />}
                           </span>
                         </div>
-                        <p className="text-xs leading-relaxed text-ink-muted">{desc}</p>
+                        <p className="w-full break-words text-xs leading-relaxed text-ink-muted sm:text-sm">{desc}</p>
                         <span className="mt-auto pt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-dim">{t('dash.create.runtime_managed')}</span>
                       </button>
                     );
                   })}
+                  {visibleRuntimes.length === 0 && <p className="rounded-xl border border-dashed border-border-strong p-4 text-sm text-ink-muted sm:col-span-2">{lang === 'en' ? 'No runtimes match your search.' : 'Runtime tidak ditemukan.'}</p>}
                 </div>
               )}
             </section>
