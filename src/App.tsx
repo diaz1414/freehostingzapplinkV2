@@ -16,6 +16,7 @@ import { ReferralPage } from '@/pages/dashboard/Referral';
 import { SettingsPage } from '@/pages/dashboard/Settings';
 import { SupportPage } from '@/pages/dashboard/Support';
 import { AdminPage } from '@/pages/dashboard/admin/AdminPage';
+import { ServerDetailPage } from '@/pages/dashboard/ServerDetail';
 
 const NotFoundPage = lazy(() => import('@/pages/NotFound'));
 
@@ -63,6 +64,7 @@ export function AppRoutes() {
         >
           <Route index element={<OverviewPage />} />
           <Route path="create" element={<CreateServerPage />} />
+          <Route path="servers/:id" element={<ServerDetailPage />} />
           <Route path="catalog" element={<CatalogPage />} />
           <Route path="referral" element={<ReferralPage />} />
           <Route path="support" element={<SupportPage />} />

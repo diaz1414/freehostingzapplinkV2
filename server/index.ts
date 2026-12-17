@@ -45,6 +45,9 @@ import {
   handleCreateServer,
   handleDeployments,
   handleServerAction,
+  handleServerDetail,
+  handleUpdateServerDetail,
+  handleAddServerPort,
   handleBuyPaidServer,
   handleListSubscriptions,
   handleRenewSubscription,
@@ -230,6 +233,15 @@ async function handleApi(req: Request, url: URL, server: AppServer): Promise<Res
   if (seg[0] === 'dashboard' && seg[1] === 'servers' && seg[2] && seg[3] === 'actions' && method === 'POST') {
     const id = intParam(seg[2], 0);
     if (id > 0) return handleServerAction(req, requireUser(req), id);
+  }
+  if (seg[0] === 'dashboard' && seg[1] === 'servers' && seg[2] && seg[3] === 'details') {
+    const id = intParam(seg[2], 0);
+    if (id > 0 && method === 'GET') return handleServerDetail(requireUser(req), id);
+    if (id > 0 && method === 'PATCH') return handleUpdateServerDetail(req, requireUser(req), id);
+  }
+  if (seg[0] === 'dashboard' && seg[1] === 'servers' && seg[2] && seg[3] === 'extra-port' && method === 'POST') {
+    const id = intParam(seg[2], 0);
+    if (id > 0) return handleAddServerPort(requireUser(req), id);
   }
   if (route === 'dashboard/profile' && method === 'PATCH') {
     return handleUpdateProfile(req, requireUser(req));

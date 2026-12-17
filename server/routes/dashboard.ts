@@ -215,6 +215,62 @@ export async function handleServerAction(req: Request, user: UserRow, deployment
   return json({ ok: true, action });
 }
 
+export async function handleServerDetail(user: UserRow, deploymentId: number): Promise<Response> {
+  const db = getDb();
+  const server = db.query<Record<string, unknown>, [number, number]>(`SELECT d.*, p.status AS paidStatus, p.expires_at AS expiresAt, p.monthly_xoin AS monthlyXoin
+    FROM deployments d LEFT JOIN paid_subscriptions p ON p.deployment_id = d.id
+    WHERE d.id = ? AND d.user_id = ? AND d.deleted_at IS NULL`).get(deploymentId, user.id);
+  if (!server) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
+  let resources: Record<string, unknown> = {};
+  const key = getSetting(SETTING_KEYS.pteroClientApiKey, '');
+  if (server.ptero_identifier && key) {
+    try { resources = await Ptero.clientServerResources(String(server.ptero_identifier), decryptSecret(key)); }
+    catch (err) { log.warn(`Gagal mengambil status live server ${deploymentId}: ${err instanceof Error ? err.message : err}`); }
+  }
+  return json({ server: { id: server.id, identifier: server.ptero_identifier, serverName: server.server_name, runtimeLabel: server.runtime_label, nodeName: server.node_name,
+    allocationIp: server.allocation_ip, allocationPort: server.allocation_port, memoryMb: server.memory_mb, cpuPercent: server.cpu_percent,
+    diskMb: server.disk_mb, createdAt: server.created_at, notes: server.notes || '', extraAllocationIp: server.extra_allocation_ip || null,
+    extraAllocationPort: server.extra_allocation_port || null, hasExtraPort: Boolean(server.extra_allocation_id), paidStatus: server.paidStatus || null,
+    expiresAt: server.expiresAt || null, monthlyXoin: server.monthlyXoin || null, status: resources.current_state || resources.state || 'unknown',
+    resources } });
+}
+
+export async function handleUpdateServerDetail(req: Request, user: UserRow, deploymentId: number): Promise<Response> {
+  const body = await readJson<{ serverName?: string; notes?: string }>(req);
+  const serverName = String(body.serverName || '').trim();
+  const issue = validateServerName(serverName);
+  if (issue) throw Errors.badRequest(issue.messageId, issue.messageEn, { field: 'serverName' });
+  const notes = String(body.notes || '').trim().slice(0, 500);
+  const db = getDb();
+  const row = db.query<{ ptero_server_id: number | null; ptero_identifier: string | null }, [number, number]>(
+    'SELECT ptero_server_id, ptero_identifier FROM deployments WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+  ).get(deploymentId, user.id);
+  if (!row) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
+  if (row.ptero_server_id) {
+    try { await Ptero.updateServerDetails(row.ptero_server_id, serverName, notes); }
+    catch (err) { throw Errors.conflict(`Gagal memperbarui server di panel: ${err instanceof Error ? err.message : err}`, 'Could not update server in panel.'); }
+  }
+  db.query('UPDATE deployments SET server_name = ?, notes = ? WHERE id = ? AND user_id = ?').run(serverName, notes, deploymentId, user.id);
+  return json({ ok: true });
+}
+
+export async function handleAddServerPort(user: UserRow, deploymentId: number): Promise<Response> {
+  const db = getDb();
+  const row = db.query<{ id: number; node_id: number; ptero_server_id: number | null; allocation_id: number; extra_allocation_id: number | null }, [number, number]>(
+    'SELECT id, node_id, ptero_server_id, allocation_id, extra_allocation_id FROM deployments WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+  ).get(deploymentId, user.id);
+  if (!row) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
+  if (row.extra_allocation_id) throw Errors.conflict('Port ekstra untuk server ini sudah pernah ditambahkan.', 'An extra port has already been added to this server.');
+  if (!row.ptero_server_id) throw Errors.conflict('Server belum terhubung ke panel.', 'This server is not linked to the panel.');
+  const allocation = await Ptero.findFreeAllocation(row.node_id);
+  if (!allocation) throw Errors.conflict('Tidak ada allocation kosong di node server ini.', 'No free allocation is available on this server node.');
+  try { await Ptero.addServerAllocation(row.ptero_server_id, allocation.allocationId, row.allocation_id); }
+  catch (err) { throw Errors.conflict(`Gagal menambahkan port: ${err instanceof Error ? err.message : err}`, 'Could not add the port.'); }
+  db.query('UPDATE deployments SET extra_allocation_id = ?, extra_allocation_ip = ?, extra_allocation_port = ? WHERE id = ? AND extra_allocation_id IS NULL')
+    .run(allocation.allocationId, allocation.ip, allocation.port, deploymentId);
+  return json({ ok: true, ip: allocation.ip, port: allocation.port });
+}
+
 export function handleLandingStats(): Response {
   const db = getDb();
   const users = db.query<{ c: number }, []>("SELECT COUNT(*) AS c FROM users").get();

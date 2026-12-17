@@ -472,7 +472,8 @@ export function OverviewPage() {
                 <li key={d.id} className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-ink">{d.serverName}</p>
+                      <Link to={`/dashboard/servers/${d.id}`} className="block truncate text-sm font-semibold text-ink hover:text-accent">{d.serverName}</Link>
+                      <Link to={`/dashboard/servers/${d.id}`} className="mt-1 inline-flex text-[11px] font-semibold text-accent">{lang === 'en' ? 'View details' : 'Lihat detail'} →</Link>
                       <p className="mt-0.5 text-xs text-ink-dim">{formatDate(d.createdAt)} · {formatTime(d.createdAt)}</p>
                     </div>
                     <span className="badge badge-accent shrink-0">{d.runtimeLabel}</span>
@@ -521,7 +522,7 @@ export function OverviewPage() {
                   {data.deployments.map((d) => (
                     <tr key={d.id} className="transition-colors hover:bg-surface-raised/60">
                       <td className="px-5 py-3.5">
-                        <p className="font-semibold text-ink">{d.serverName}</p>
+                        <Link to={`/dashboard/servers/${d.id}`} className="font-semibold text-ink hover:text-accent">{d.serverName}</Link>
                         <p className="tabular mt-0.5 text-[11px] text-ink-dim">
                           {t('dash.history.res_memory')} {d.memoryMb}MB · {t('dash.history.res_cpu')} {d.cpuPercent}% · {t('dash.history.res_disk')} {d.diskMb}MB
                         </p>

@@ -124,6 +124,19 @@ export async function clientReinstall(identifier: string, apiKey: string): Promi
   await clientRequest(apiKey, 'POST', `/servers/${encodeURIComponent(identifier)}/settings/reinstall`, {});
 }
 
+export async function clientServerResources(identifier: string, apiKey: string): Promise<Record<string, unknown>> {
+  const result = await clientRequest<{ attributes?: Record<string, unknown> }>(apiKey, 'GET', `/servers/${encodeURIComponent(identifier)}/resources`);
+  return result?.attributes || {};
+}
+
+export async function updateServerDetails(serverId: number, name: string, description: string): Promise<void> {
+  await request('PATCH', `/servers/${serverId}/details`, { name, description });
+}
+
+export async function addServerAllocation(serverId: number, allocationId: number, primaryAllocationId: number): Promise<void> {
+  await request('PATCH', `/servers/${serverId}/build`, { allocation: primaryAllocationId, add_allocations: [allocationId] });
+}
+
 /* ───────────── Response shapes (subset) ───────────── */
 
 export interface PteroList<T> {

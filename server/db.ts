@@ -214,6 +214,10 @@ export function initSchema(): void {
   ensureColumn(db, 'egg_mappings', 'env_json', 'TEXT');
   ensureColumn(db, 'users', 'ptero_client_api_key', 'TEXT');
   ensureColumn(db, 'deployments', 'deleted_at', 'TEXT');
+  ensureColumn(db, 'deployments', 'notes', 'TEXT NOT NULL DEFAULT \'\'');
+  ensureColumn(db, 'deployments', 'extra_allocation_id', 'INTEGER');
+  ensureColumn(db, 'deployments', 'extra_allocation_ip', 'TEXT');
+  ensureColumn(db, 'deployments', 'extra_allocation_port', 'INTEGER');
 }
 
 /** Add a column if missing (SQLite has no ADD COLUMN IF NOT EXISTS). */
