@@ -131,16 +131,4 @@ export async function retryProvisionPterodactylUser(userId: number): Promise<Pro
   return provisionPterodactylUser(row.id, row.username);
 }
 
-export function defaultServerEnvironment(): Record<string, string> {
-  // Common generic env keys; Pterodactyl merges these with the egg's defaults.
-  return {
-    SERVER_JARFILE: 'server.jar',
-    MAIN_FILE: 'index.js',
-    USER_UPLOAD: '0',
-    CMD_RUN: 'node index.js',
-    MINECRAFT_VERSION: 'latest',
-    AUTO_UPDATE: '0',
-  };
-}
-
 export { shortHash };

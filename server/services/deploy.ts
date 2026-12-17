@@ -2,7 +2,7 @@ import { getDb, withTransaction } from '../db';
 import { Errors, HttpError } from '../http';
 import { readPublicSettings } from '../settings';
 import * as Ptero from '../pterodactyl';
-import { provisionPterodactylUser, defaultServerEnvironment } from './pteroProvisioning';
+import { provisionPterodactylUser } from './pteroProvisioning';
 import { mapDeployment, type UserRow } from '../auth';
 import type { Deployment } from '@shared/types';
 import { createLogger } from '../logger';
@@ -96,26 +96,6 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
   if (!startup) startup = ((eggRow.startup_cmd as string) || '').trim();
   const missingRequiredVars = (egg: Ptero.PteroEgg, env: Record<string, unknown>) => Ptero.missingRequiredEggVars(egg, env);
 
-  // Admin env overrides stored on the mapping (env_json) win over egg defaults.
-  const mappingEnv = (() => {
-    const raw = eggRow.env_json;
-    if (typeof raw !== 'string' || !raw.trim()) return null;
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-      const clean: Record<string, string> = {};
-      for (const [k, v] of Object.entries(parsed)) {
-        // An empty admin override must not erase a valid egg default. In
-        // particular, Pterodactyl rejects an empty required "Command Run".
-        const value = String(v ?? '').trim();
-        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) && value) clean[k] = value;
-      }
-      return Object.keys(clean).length > 0 ? clean : null;
-    } catch {
-      return null;
-    }
-  })();
-
   if (!dockerImage || !startup) {
     const missing: string[] = [];
     if (!dockerImage) missing.push('docker_image');
@@ -132,7 +112,7 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
   // variables could not be read (e.g. GET egg succeeded but relationships were
   // stripped), fall back to the generic env and let the panel tell us which
   // variable it wants — the 422 detail is surfaced verbatim to the admin below.
-  const environment: Record<string, string> = { ...defaultServerEnvironment(), ...(eggEnv || {}), ...(mappingEnv || {}) };
+  const environment: Record<string, string> = eggEnv || {};
   if (lookupEgg && missingRequiredVars(lookupEgg, environment).length > 0) {
     log.warn(`Egg ${pteroEggId} punya variable wajib yang kosong: ${missingRequiredVars(lookupEgg, environment).join(', ')}`);
   }

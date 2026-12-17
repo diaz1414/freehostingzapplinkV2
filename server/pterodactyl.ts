@@ -268,17 +268,15 @@ export function eggVariables(egg: PteroEgg | null | undefined): PteroEggVariable
  * ("The X variable field is required.") — if any variable is missing from the
  * `environment` object the request fails with HTTP 422. So this map must
  * contain every variable the egg defines, using the egg's default_value and
- * falling back to a sensible value for `required` variables whose default is
- * empty (e.g. "Command Run", "SERVER_JARFILE", "STARTUP_FILE").
+ * adding a fallback only for required variables whose default is empty.
  */
 export function eggDefaultEnvironment(egg: PteroEgg | null | undefined): Record<string, string> {
   const out: Record<string, string> = {};
-  // Uses the egg's default_value when present; otherwise fills a value so
-  // Pterodactyl's `required` validation never fails on a missing variable.
+  // Keep blank optional values blank so the Panel can use the egg's defaults.
   for (const v of eggVariables(egg)) {
     if (!v || !v.env_variable) continue;
     let value = v.default_value != null ? String(v.default_value).trim() : '';
-    if (!value) value = requiredFallback(v);
+    if (!value && isRequiredRule(v.rules)) value = requiredFallback(v);
     out[v.env_variable] = value;
   }
   return out;
