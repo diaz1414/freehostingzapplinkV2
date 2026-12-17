@@ -22,12 +22,33 @@ import { SETTING_KEYS } from '@shared/constants';
 
 const log = createLogger('dashboard-routes');
 
-export function handleOverview(user: UserRow): Response {
+function statusFromPteroError(err: unknown): string | null {
+  const message = err instanceof Error ? err.message : String(err);
+  if (/not yet completed its installation|installation process/i.test(message)) return 'installing';
+  return null;
+}
+
+export async function handleOverview(user: UserRow): Promise<Response> {
   const db = getDb();
-  const deployments = db
+  let deployments = db
     .query<Record<string, unknown>, [number]>('SELECT * FROM deployments WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC')
     .all(user.id)
     .map(mapDeployment);
+  const storedClientKey = getSetting(SETTING_KEYS.pteroClientApiKey, '');
+  if (storedClientKey) {
+    const clientKey = decryptSecret(storedClientKey);
+    deployments = await Promise.all(deployments.map(async (deployment) => {
+      if (!deployment.pteroIdentifier) return { ...deployment, status: 'unknown' };
+      try {
+        const live = await Ptero.clientServerResources(deployment.pteroIdentifier, clientKey);
+        return { ...deployment, status: String(live.current_state || live.state || 'unknown') };
+      } catch (err) {
+        const transitional = statusFromPteroError(err);
+        if (!transitional) log.warn(`Gagal mengambil status live server ${deployment.id}: ${err instanceof Error ? err.message : err}`);
+        return { ...deployment, status: transitional || 'unknown' };
+      }
+    }));
+  }
   const daily = computeDailyState(user);
   // Re-sync streak display after a missed day: computeDailyState already resets
   // in-memory, but persist the reset lazily so the UI stays coherent.
@@ -222,16 +243,23 @@ export async function handleServerDetail(user: UserRow, deploymentId: number): P
     WHERE d.id = ? AND d.user_id = ? AND d.deleted_at IS NULL`).get(deploymentId, user.id);
   if (!server) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
   let resources: Record<string, unknown> = {};
+  let status = 'unknown';
   const key = getSetting(SETTING_KEYS.pteroClientApiKey, '');
   if (server.ptero_identifier && key) {
-    try { resources = await Ptero.clientServerResources(String(server.ptero_identifier), decryptSecret(key)); }
-    catch (err) { log.warn(`Gagal mengambil status live server ${deploymentId}: ${err instanceof Error ? err.message : err}`); }
+    try {
+      resources = await Ptero.clientServerResources(String(server.ptero_identifier), decryptSecret(key));
+      status = String(resources.current_state || resources.state || 'unknown');
+    } catch (err) {
+      const transitional = statusFromPteroError(err);
+      if (transitional) status = transitional;
+      else log.warn(`Gagal mengambil status live server ${deploymentId}: ${err instanceof Error ? err.message : err}`);
+    }
   }
   return json({ server: { id: server.id, identifier: server.ptero_identifier, serverName: server.server_name, runtimeLabel: server.runtime_label, nodeName: server.node_name,
     allocationIp: server.allocation_ip, allocationPort: server.allocation_port, memoryMb: server.memory_mb, cpuPercent: server.cpu_percent,
     diskMb: server.disk_mb, createdAt: server.created_at, notes: server.notes || '', extraAllocationIp: server.extra_allocation_ip || null,
     extraAllocationPort: server.extra_allocation_port || null, hasExtraPort: Boolean(server.extra_allocation_id), paidStatus: server.paidStatus || null,
-    expiresAt: server.expiresAt || null, monthlyXoin: server.monthlyXoin || null, status: resources.current_state || resources.state || 'unknown',
+    expiresAt: server.expiresAt || null, monthlyXoin: server.monthlyXoin || null, status,
     resources } });
 }
 

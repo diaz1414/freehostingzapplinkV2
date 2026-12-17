@@ -104,8 +104,10 @@ export function OverviewPage() {
   useEffect(() => {
     mounted.current = true;
     void load();
+    const statusRefresh = window.setInterval(() => void load(true), 8000);
     return () => {
       mounted.current = false;
+      window.clearInterval(statusRefresh);
     };
   }, [load]);
 
@@ -449,7 +451,7 @@ export function OverviewPage() {
                 <Link to={`/dashboard/servers/${d.id}`} className="group flex min-w-0 items-center gap-3 p-4 transition-colors hover:bg-surface-raised/70 sm:gap-5 sm:px-6 sm:py-5">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-obsidian text-accent"><Server size={18}/></span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2"><span className="max-w-full truncate text-sm font-semibold text-ink group-hover:text-accent sm:text-base">{d.serverName}</span><span className="badge badge-accent">{d.runtimeLabel}</span></span>
+                    <span className="flex flex-wrap items-center gap-2"><span className="max-w-full truncate text-sm font-semibold text-ink group-hover:text-accent sm:text-base">{d.serverName}</span><span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${d.status === 'running' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : ['starting','stopping','restarting','installing'].includes(d.status || '') ? 'border-warning/30 bg-warning/10 text-warning' : 'border-border-hairline bg-surface text-ink-muted'}`}><span className={`h-1.5 w-1.5 rounded-full ${d.status === 'running' ? 'bg-emerald-400' : ['starting','stopping','restarting','installing'].includes(d.status || '') ? 'bg-warning' : 'bg-ink-dim'}`}/>{d.status === 'running' ? (lang === 'en' ? 'Online' : 'Daring') : (d.status === 'offline' ? (lang === 'en' ? 'Stopped' : 'Berhenti') : (d.status || 'unknown'))}</span><span className="badge badge-accent">{d.runtimeLabel}</span></span>
                     <span className="mt-1 block truncate text-xs text-ink-dim">{d.nodeName} <span className="px-1">·</span>{d.allocationIp}:{d.allocationPort}</span>
                     <span className="mt-1 block text-[11px] text-ink-dim">{t('dash.history.res_memory')} {d.memoryMb}MB <span className="px-1">·</span> CPU {d.cpuPercent}% <span className="px-1">·</span> {t('dash.history.res_disk')} {d.diskMb}MB <span className="hidden sm:inline"> · {formatDate(d.createdAt)} {formatTime(d.createdAt)}</span></span>
                   </span>

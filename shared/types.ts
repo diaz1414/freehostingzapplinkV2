@@ -71,6 +71,7 @@ export interface Deployment {
   cpuPercent: number;
   diskMb: number;
   createdAt: string;
+  status?: string;
   deletedAt?: string | null;
   /** Optional join for admin view */
   username?: string;

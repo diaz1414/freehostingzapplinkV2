@@ -39,7 +39,17 @@ export function ServerDetailPage() {
     } catch (err) { setError(errorMessage(err, lang)); }
     finally { setLoading(false); }
   }, [id, lang]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    let active = true;
+    const refresh = window.setInterval(async () => {
+      try {
+        const result = await apiFetch<{ server: ServerDetail }>(`/api/dashboard/servers/${id}/details`);
+        if (active) setServer(result.server);
+      } catch { /* Keep the last known status during brief panel/API interruptions. */ }
+    }, 5000);
+    return () => { active = false; window.clearInterval(refresh); };
+  }, [load]);
 
   const action = async (kind: 'start' | 'stop' | 'restart' | 'reinstall' | 'delete' | 'save' | 'port') => {
     if ((kind === 'delete' || kind === 'reinstall') && confirmAction !== kind) { setConfirmAction(kind); return; }
@@ -68,6 +78,10 @@ export function ServerDetailPage() {
   const bytes = (n: number | null) => n === null ? '—' : n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : `${Math.round(n / 1024 ** 2)} MB`;
   const usagePercent = (value: number | null, limit: number) => value === null || limit <= 0 ? 0 : Math.min(100, value / limit * 100);
   const panelUrl = settings?.pteroClientUrl || settings?.pteroPanelUrl;
+  const statusLabel: Record<string, string> = en
+    ? { running: 'Online', offline: 'Stopped', installing: 'Installing', starting: 'Starting', stopping: 'Stopping', restarting: 'Restarting', restoring_backup: 'Restoring backup' }
+    : { running: 'Daring', offline: 'Berhenti', installing: 'Menginstal', starting: 'Memulai', stopping: 'Menghentikan', restarting: 'Memulai ulang', restoring_backup: 'Memulihkan backup' };
+  const isBusyStatus = ['installing', 'starting', 'stopping', 'restarting', 'restoring_backup'].includes(server.status);
   const address = `${server.allocationIp}:${server.allocationPort}`;
   const tabs: { id: Tab; label: string; icon: typeof Server }[] = [
     { id: 'overview', label: en ? 'Overview' : 'Ringkasan', icon: Server },
@@ -87,7 +101,7 @@ export function ServerDetailPage() {
   return <div className="mx-auto max-w-[1180px] space-y-5 sm:space-y-6">
     <Link to="/dashboard" className="inline-flex items-center gap-2 text-sm text-ink-dim hover:text-ink"><ArrowLeft size={15}/>{en ? 'My servers' : 'Server saya'}</Link>
     <section className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-      <div className="flex min-w-0 items-center gap-3"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-accent/30 bg-accent/10 text-accent"><Server size={20}/></span><div className="min-w-0"><h1 className="truncate text-2xl font-bold sm:text-3xl">{server.serverName}</h1><p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-muted"><span className={`h-2 w-2 rounded-full ${server.status === 'running' ? 'bg-emerald-400' : 'bg-ink-dim'}`}/><span className={server.status === 'running' ? 'text-emerald-400' : ''}>{server.status === 'running' ? (en ? 'Online' : 'Daring') : server.status}</span><span>· {server.runtimeLabel}</span><span>· {server.identifier?.slice(0, 8) || `#${server.id}`}</span></p></div></div>
+      <div className="flex min-w-0 items-center gap-3"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-accent/30 bg-accent/10 text-accent"><Server size={20}/></span><div className="min-w-0"><h1 className="truncate text-2xl font-bold sm:text-3xl">{server.serverName}</h1><p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-muted"><span className={`h-2 w-2 rounded-full ${server.status === 'running' ? 'bg-emerald-400' : isBusyStatus ? 'animate-pulse bg-warning' : 'bg-ink-dim'}`}/><span className={server.status === 'running' ? 'text-emerald-400' : isBusyStatus ? 'text-warning' : ''}>{statusLabel[server.status] || server.status}</span><span>· {server.runtimeLabel}</span><span>· {server.identifier?.slice(0, 8) || `#${server.id}`}</span><span className="text-[10px] text-ink-dim">{en ? 'LIVE' : 'LANGSUNG'}</span></p></div></div>
       <div className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl border border-border-hairline bg-surface p-1">
         <button className="btn btn-ghost btn-sm" disabled={!settings?.pteroClientApiKeySet || !!busy} onClick={() => void action('start')}><Play size={14}/>{en ? 'Start' : 'Mulai'}</button>
         <button className="btn btn-ghost btn-sm" disabled={!settings?.pteroClientApiKeySet || !!busy} onClick={() => void action('restart')}><RotateCw size={14}/>{en ? 'Restart' : 'Mulai ulang'}</button>
