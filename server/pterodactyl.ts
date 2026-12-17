@@ -89,8 +89,9 @@ async function request<T>(method: string, pathname: string, body?: unknown, time
   }
 }
 
-async function clientRequest<T>(apiKey: string, method: string, pathname: string, body?: unknown): Promise<T> {
-  const { panelUrl } = getPteroConfig();
+async function clientRequest<T>(apiKey: string, method: string, pathname: string, body?: unknown, panelUrlOverride?: string): Promise<T> {
+  const { panelUrl: configuredPanelUrl } = getPteroConfig();
+  const panelUrl = (panelUrlOverride || configuredPanelUrl || '').replace(/\/+$/, '');
   if (!panelUrl || !apiKey) throw new PterodactylError('Client API key Pterodactyl belum dikonfigurasi.', 503);
   const res = await fetch(`${panelUrl}/api/client${pathname}`, {
     method,
@@ -108,8 +109,8 @@ async function clientRequest<T>(apiKey: string, method: string, pathname: string
   return data as T;
 }
 
-export async function validateRootClientApiKey(apiKey: string): Promise<void> {
-  const result = await clientRequest<{ attributes?: { email?: string; admin?: boolean; root_admin?: boolean } }>(apiKey, 'GET', '/account');
+export async function validateRootClientApiKey(apiKey: string, panelUrlOverride?: string): Promise<void> {
+  const result = await clientRequest<{ attributes?: { email?: string; admin?: boolean; root_admin?: boolean } }>(apiKey, 'GET', '/account', undefined, panelUrlOverride);
   if (!(result?.attributes?.admin || result?.attributes?.root_admin)) {
     throw new PterodactylError('Gunakan Client API key akun owner/root admin Pterodactyl.', 403);
   }

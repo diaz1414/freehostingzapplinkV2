@@ -147,7 +147,10 @@ export async function handlePutSettings(req: Request): Promise<Response> {
   }
   if (typeof safe.pteroClientApiKey === 'string' && safe.pteroClientApiKey.trim()) {
     safe.pteroClientApiKey = safe.pteroClientApiKey.trim().slice(0, 300);
-    try { await Ptero.validateRootClientApiKey(safe.pteroClientApiKey); }
+    // Validate against the panel URL that is about to be saved (or the current one).
+    // This lets an admin fill Panel URL + keys in one save on a fresh install.
+    const panelForValidation = (typeof safe.pteroPanelUrl === 'string' && safe.pteroPanelUrl.trim() ? safe.pteroPanelUrl.trim() : readPublicSettings().pteroPanelUrl).replace(/\/+$/, '');
+    try { await Ptero.validateRootClientApiKey(safe.pteroClientApiKey, panelForValidation); }
     catch (err) { throw Errors.badRequest(`Client API key owner/admin tidak valid: ${err instanceof Error ? err.message : err}`, 'The owner/admin Client API key could not be verified.'); }
   } else {
     delete safe.pteroClientApiKey;
