@@ -129,8 +129,8 @@ export async function clientServerResources(identifier: string, apiKey: string):
   return result?.attributes || {};
 }
 
-export async function updateServerDetails(serverId: number, name: string, description: string): Promise<void> {
-  await request('PATCH', `/servers/${serverId}/details`, { name, description });
+export async function updateServerDetails(serverId: number, userId: number, name: string, description: string): Promise<void> {
+  await request('PATCH', `/servers/${serverId}/details`, { name, user: userId, description });
 }
 
 export async function addServerAllocation(serverId: number, allocationId: number, primaryAllocationId: number): Promise<void> {

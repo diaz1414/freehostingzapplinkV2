@@ -270,12 +270,13 @@ export async function handleUpdateServerDetail(req: Request, user: UserRow, depl
   if (issue) throw Errors.badRequest(issue.messageId, issue.messageEn, { field: 'serverName' });
   const notes = String(body.notes || '').trim().slice(0, 500);
   const db = getDb();
-  const row = db.query<{ ptero_server_id: number | null; ptero_identifier: string | null }, [number, number]>(
-    'SELECT ptero_server_id, ptero_identifier FROM deployments WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+  const row = db.query<{ ptero_server_id: number | null; ptero_identifier: string | null; ptero_user_id: number | null }, [number, number]>(
+    'SELECT d.ptero_server_id, d.ptero_identifier, u.ptero_user_id FROM deployments d JOIN users u ON u.id = d.user_id WHERE d.id = ? AND d.user_id = ? AND d.deleted_at IS NULL',
   ).get(deploymentId, user.id);
   if (!row) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
   if (row.ptero_server_id) {
-    try { await Ptero.updateServerDetails(row.ptero_server_id, serverName, notes); }
+    if (!row.ptero_user_id) throw Errors.conflict('Akun Pterodactyl pemilik server tidak ditemukan.', 'The server owner Pterodactyl account was not found.');
+    try { await Ptero.updateServerDetails(row.ptero_server_id, row.ptero_user_id, serverName, notes); }
     catch (err) { throw Errors.conflict(`Gagal memperbarui server di panel: ${err instanceof Error ? err.message : err}`, 'Could not update server in panel.'); }
   }
   db.query('UPDATE deployments SET server_name = ?, notes = ? WHERE id = ? AND user_id = ?').run(serverName, notes, deploymentId, user.id);

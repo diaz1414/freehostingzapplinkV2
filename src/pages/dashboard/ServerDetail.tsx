@@ -45,7 +45,7 @@ export function ServerDetailPage() {
     const refresh = window.setInterval(async () => {
       try {
         const result = await apiFetch<{ server: ServerDetail }>(`/api/dashboard/servers/${id}/details`);
-        if (active) setServer(result.server);
+        if (active) setServer((current) => current ? { ...result.server, serverName: current.serverName, notes: current.notes } : result.server);
       } catch { /* Keep the last known status during brief panel/API interruptions. */ }
     }, 5000);
     return () => { active = false; window.clearInterval(refresh); };
@@ -57,6 +57,7 @@ export function ServerDetailPage() {
     setBusy(kind);
     try {
       if (kind === 'save') {
+        setServer((current) => current ? { ...current, serverName: name, notes } : current);
         await apiFetch(`/api/dashboard/servers/${id}/details`, { method: 'PATCH', body: { serverName: name, notes } });
         toast.success(en ? 'Server details saved.' : 'Detail server tersimpan.'); await load();
       } else if (kind === 'port') {
@@ -67,7 +68,7 @@ export function ServerDetailPage() {
         if (kind === 'delete') { toast.success(en ? 'Server deleted.' : 'Server dihapus.'); navigate('/dashboard', { replace: true }); }
         else { toast.success(en ? `Server ${kind} request sent.` : `Permintaan ${kind} server dikirim.`); if (kind === 'reinstall') await load(); }
       }
-    } catch (err) { toast.error(errorMessage(err, lang)); }
+    } catch (err) { if (kind === 'save') await load(); toast.error(errorMessage(err, lang)); }
     finally { setBusy(''); }
   };
 
