@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Cpu, ExternalLink, HardDrive, Network, Play, RotateCw, Save, Server, Settings2, SlidersHorizontal, Square, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Copy, Cpu, ExternalLink, HardDrive, Network, Play, RotateCw, Save, Server, Settings2, SlidersHorizontal, Square, Trash2 } from 'lucide-react';
 import { Spinner, ErrorPanel } from '@/components/PageState';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/lib/auth';
@@ -29,6 +29,7 @@ export function ServerDetailPage() {
   const [busy, setBusy] = useState('');
   const [tab, setTab] = useState<Tab>('overview');
   const [copied, setCopied] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'delete' | 'reinstall' | null>(null);
   const en = lang === 'en';
 
   const load = useCallback(async () => {
@@ -41,8 +42,8 @@ export function ServerDetailPage() {
   useEffect(() => { void load(); }, [load]);
 
   const action = async (kind: 'start' | 'stop' | 'restart' | 'reinstall' | 'delete' | 'save' | 'port') => {
-    if (kind === 'delete' && !window.confirm(en ? 'Permanently delete this server?' : 'Hapus server ini secara permanen?')) return;
-    if (kind === 'reinstall' && !window.confirm(en ? 'Reinstall this server? Existing files may be replaced.' : 'Install ulang server? File yang ada dapat terganti.')) return;
+    if ((kind === 'delete' || kind === 'reinstall') && confirmAction !== kind) { setConfirmAction(kind); return; }
+    if (kind === 'delete' || kind === 'reinstall') setConfirmAction(null);
     setBusy(kind);
     try {
       if (kind === 'save') {
@@ -110,6 +111,15 @@ export function ServerDetailPage() {
     {tab === 'network' && <section className="surface"><h2 className="border-b border-border-hairline px-4 py-4 font-semibold sm:px-5">{en ? 'Allocations' : 'Alamat & port'}</h2><div className="space-y-3 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-hairline bg-obsidian p-4"><div><p className="text-xs text-ink-dim">{en ? 'Primary allocation' : 'Port utama'}</p><p className="mt-1 break-all font-mono font-semibold">{address}</p></div><button onClick={() => void copyAddress()} className="btn btn-ghost btn-sm">{copied ? <Check size={14}/> : <Copy size={14}/>} {en ? 'Copy' : 'Salin'}</button></div>{server.hasExtraPort ? <div className="rounded-xl border border-border-hairline bg-obsidian p-4"><p className="text-xs text-ink-dim">{en ? 'Extra allocation' : 'Port ekstra'}</p><p className="mt-1 break-all font-mono font-semibold">{server.extraAllocationIp}:{server.extraAllocationPort}</p></div> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-strong p-4"><div><p className="font-medium">{en ? 'No extra port assigned' : 'Belum ada port ekstra'}</p><p className="mt-1 text-xs text-ink-dim">{en ? 'One additional available port can be attached on this node.' : 'Satu port kosong dari node ini dapat ditambahkan.'}</p></div><button className="btn btn-subtle btn-sm" disabled={!!busy} onClick={() => void action('port')}><Network size={14}/>{busy === 'port' ? (en ? 'Adding…' : 'Menambahkan…') : (en ? 'Add port' : 'Tambah port')}</button></div>}</div></section>}
 
     {tab === 'settings' && <div className="space-y-4"><section className="surface p-4 sm:p-5"><h2 className="font-semibold">{en ? 'Server settings' : 'Pengaturan server'}</h2><label className="mt-4 block text-xs text-ink-dim">{en ? 'Server name' : 'Nama server'}<input className="input mt-1 w-full" maxLength={48} value={name} onChange={(e) => setName(e.target.value)}/></label><label className="mt-3 block text-xs text-ink-dim">{en ? 'Notes' : 'Catatan'}<textarea className="input mt-1 min-h-24 w-full resize-y" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={en ? 'Private notes about this server' : 'Catatan pribadi tentang server ini'}/></label><button className="btn btn-primary btn-sm mt-3" disabled={!!busy} onClick={() => void action('save')}><Save size={14}/>{busy === 'save' ? (en ? 'Saving…' : 'Menyimpan…') : (en ? 'Save changes' : 'Simpan perubahan')}</button></section><section className="surface flex flex-wrap items-center justify-between gap-3 border border-border-hairline p-4 sm:p-5"><div><h2 className="font-semibold">{en ? 'Reinstall server' : 'Install ulang server'}</h2><p className="mt-1 text-xs text-ink-dim">{en ? 'Server files may be replaced.' : 'File server dapat terganti.'}</p></div><button className="btn btn-subtle btn-sm" disabled={!settings?.pteroClientApiKeySet || !!busy} onClick={() => void action('reinstall')}><RotateCw size={14}/>{en ? 'Reinstall' : 'Install ulang'}</button></section><section className="surface flex flex-wrap items-center justify-between gap-3 border border-danger/30 p-4 sm:p-5"><div><h2 className="font-semibold text-danger">{en ? 'Delete server' : 'Hapus server'}</h2><p className="mt-1 text-xs text-ink-dim">{en ? 'This permanently removes the server and its panel data.' : 'Server dan data panel akan dihapus permanen.'}</p></div><button className="btn btn-danger btn-sm" disabled={!!busy} onClick={() => void action('delete')}><Trash2 size={14}/>{en ? 'Delete' : 'Hapus'}</button></section></div>}
+
+    {confirmAction && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setConfirmAction(null); }}>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="server-confirm-title" aria-describedby="server-confirm-description" className="w-full max-w-md rounded-t-2xl border border-border-strong bg-surface p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+        <div className={`mb-4 grid h-12 w-12 place-items-center rounded-full ${confirmAction === 'delete' ? 'bg-danger/10 text-danger' : 'bg-warning/10 text-warning'}`}><AlertTriangle size={22}/></div>
+        <h2 id="server-confirm-title" className="text-lg font-bold">{confirmAction === 'delete' ? (en ? 'Delete this server?' : 'Hapus server ini?') : (en ? 'Reinstall this server?' : 'Install ulang server?')}</h2>
+        <p id="server-confirm-description" className="mt-2 text-sm leading-relaxed text-ink-muted">{confirmAction === 'delete' ? (en ? 'This permanently deletes the server and its panel data. This cannot be undone.' : 'Server dan data panel akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.') : (en ? 'The server will be reinstalled. Existing files may be replaced.' : 'Server akan di-install ulang. File yang ada dapat terganti.')}</p>
+        <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:justify-end"><button type="button" className="btn btn-ghost order-2 w-full sm:order-1" onClick={() => setConfirmAction(null)}>{en ? 'Cancel' : 'Batal'}</button><button type="button" className={`btn order-1 w-full sm:order-2 ${confirmAction === 'delete' ? 'btn-danger' : 'btn-primary'}`} disabled={!!busy} onClick={() => void action(confirmAction)}>{busy ? <Spinner/> : confirmAction === 'delete' ? <Trash2 size={15}/> : <RotateCw size={15}/>} {confirmAction === 'delete' ? (en ? 'Yes, delete' : 'Ya, hapus') : (en ? 'Yes, reinstall' : 'Ya, install ulang')}</button></div>
+      </section>
+    </div>}
   </div>;
 }
 
