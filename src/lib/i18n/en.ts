@@ -249,7 +249,7 @@ export const en: Record<TranslationKey, string> = {
   'dash.adblock.looks_good': 'Ads seem to be active again. Reloading…',
 
   'dash.history.title': 'My Servers',
-  'dash.history.subtitle': 'Manage Pterodactyl servers: start, stop, reinstall, or delete.',
+  'dash.history.subtitle': 'Select a server to view its details and controls.',
   'dash.history.empty': 'No servers yet. Create your first server!',
   'dash.history.empty_cta': 'Create First Server',
   'dash.history.col.server': 'Server Name',

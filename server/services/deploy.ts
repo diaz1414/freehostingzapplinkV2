@@ -70,12 +70,12 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
   }
 
   // ── Resolve egg details (required by Pterodactyl: docker_image + startup + env) ──
-  // Order: admin override on the mapping → auto-discovered egg (real nest) → error
-  // with a clear, actionable message. The egg lookup also yields the egg's default
+  // Startup always comes from the selected egg itself. The mapping value is only
+  // a fallback when the panel cannot return egg metadata. The egg lookup yields the egg's default
   // environment variables, so Pterodactyl's 422 "variable field is required" is
   // avoided for every egg variable.
   let dockerImage = ((eggRow.docker_image as string) || '').trim();
-  let startup = ((eggRow.startup_cmd as string) || '').trim();
+  let startup = '';
   let resolvedNestId = pteroNestId;
   let eggEnv: Record<string, string> | null = null;
   let lookupEgg: Ptero.PteroEgg | null = null;
@@ -86,13 +86,14 @@ export async function deployServer(user: UserRow, input: DeployInput): Promise<D
       resolvedNestId = lookup.nestId;
       lookupEgg = lookup.egg;
       if (!dockerImage) dockerImage = Ptero.eggDockerImage(lookup.egg);
-      if (!startup) startup = (lookup.egg.startup || '').trim();
+      startup = (lookup.egg.startup || '').trim();
       const defaults = Ptero.eggDefaultEnvironment(lookup.egg);
       eggEnv = Object.keys(defaults).length > 0 ? defaults : null;
     }
   } catch (err) {
     log.warn(`Tidak bisa membaca detail egg ${pteroEggId}: ${err instanceof Error ? err.message : err}`);
   }
+  if (!startup) startup = ((eggRow.startup_cmd as string) || '').trim();
   const missingRequiredVars = (egg: Ptero.PteroEgg, env: Record<string, unknown>) => Ptero.missingRequiredEggVars(egg, env);
 
   // Admin env overrides stored on the mapping (env_json) win over egg defaults.

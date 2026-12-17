@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowUpRight,
   CalendarCheck,
   Check,
   Clock3,
@@ -9,10 +8,6 @@ import {
   Flame,
   Megaphone,
   PlusSquare,
-  Play,
-  Square,
-  RotateCw,
-  Trash2,
   RefreshCw,
   Server,
   TriangleAlert,
@@ -68,7 +63,6 @@ export function OverviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [buying, setBuying] = useState(false);
-  const [serverActionId, setServerActionId] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState<number[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('zpl_dismissed_ann') || '[]') as number[];
@@ -116,22 +110,6 @@ export function OverviewPage() {
   }, [load]);
 
   const secondsLeft = useCountdown(data?.daily.secondsUntilReset ?? 0);
-
-  const runServerAction = async (id: number, action: 'start' | 'stop' | 'reinstall' | 'delete') => {
-    const warning = action === 'delete'
-      ? (lang === 'en' ? 'Permanently delete this server from Pterodactyl? A free deploy slot is returned for free servers.' : 'Hapus server ini permanen dari Pterodactyl? Jatah deploy dikembalikan jika server ini gratis.')
-      : action === 'reinstall'
-        ? (lang === 'en' ? 'Reinstall this server? This can replace its files.' : 'Install ulang server ini? Proses ini dapat mengganti file server.')
-        : null;
-    if (warning && !window.confirm(warning)) return;
-    setServerActionId(id);
-    try {
-      const res = await apiFetch<{ slotReturned?: boolean }>(`/api/dashboard/servers/${id}/actions`, { method: 'POST', body: { action, signal: action } });
-      toast.success(action === 'delete' ? (res.slotReturned ? (lang === 'en' ? 'Server deleted and free slot returned.' : 'Server dihapus dan jatah gratis dikembalikan.') : (lang === 'en' ? 'Server deleted.' : 'Server dihapus.')) : (lang === 'en' ? `Server ${action} request sent.` : `Permintaan ${action} server dikirim.`));
-      await load(true);
-    } catch (err) { toast.error(errorMessage(err, lang)); }
-    finally { setServerActionId(null); }
-  };
 
   const visibleAnnouncements = useMemo(
     () => (data?.announcements ?? []).filter((a) => !dismissed.includes(a.id)),
@@ -465,98 +443,26 @@ export function OverviewPage() {
             />
           </div>
         ) : (
-          <>
-            {/* Mobile cards */}
-            <ul className="divide-y divide-border-hairline sm:hidden">
-              {data.deployments.map((d) => (
-                <li key={d.id} className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Link to={`/dashboard/servers/${d.id}`} className="block truncate text-sm font-semibold text-ink hover:text-accent">{d.serverName}</Link>
-                      <Link to={`/dashboard/servers/${d.id}`} className="mt-1 inline-flex text-[11px] font-semibold text-accent">{lang === 'en' ? 'View details' : 'Lihat detail'} →</Link>
-                      <p className="mt-0.5 text-xs text-ink-dim">{formatDate(d.createdAt)} · {formatTime(d.createdAt)}</p>
-                    </div>
-                    <span className="badge badge-accent shrink-0">{d.runtimeLabel}</span>
-                  </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div className="border border-border-hairline bg-obsidian p-2">
-                      <dt className="text-[10px] uppercase tracking-[0.14em] text-ink-dim">{t('dash.history.col.node')}</dt>
-                      <dd className="mt-0.5 truncate font-medium text-ink">{d.nodeName}</dd>
-                    </div>
-                    <div className="border border-border-hairline bg-obsidian p-2">
-                      <dt className="text-[10px] uppercase tracking-[0.14em] text-ink-dim">{t('dash.history.col.allocation')}</dt>
-                      <dd className="tabular mt-0.5 truncate font-mono text-[11px] text-ink">{d.allocationIp}:{d.allocationPort}</dd>
-                    </div>
-                  </dl>
-                  {panelUrl && (
-                    <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm mt-3 w-full">
-                      <ExternalLink size={14} />
-                      {t('dash.history.open_panel')}
-                    </a>
-                  )}
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button type="button" className="btn btn-subtle btn-sm" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={13} />Start</button>
-                    <button type="button" className="btn btn-subtle btn-sm" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={13} />Stop</button>
-                    <button type="button" className="btn btn-subtle btn-sm" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={13} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
-                    <button type="button" className="btn btn-danger btn-sm" disabled={serverActionId === d.id} onClick={() => void runServerAction(d.id, 'delete')}><Trash2 size={13} />{lang === 'en' ? 'Delete' : 'Hapus'}</button>
-                  </div>
-                  {!settings?.pteroClientApiKeySet && <p className="mt-2 text-center text-[11px] text-warning">{lang === 'en' ? 'Admin needs to configure the owner API key.' : 'Admin perlu mengatur key owner di Pengaturan Sistem.'}</p>}
-                </li>
-              ))}
-            </ul>
-
-            {/* Desktop table */}
-            <div className="hidden overflow-x-auto sm:block scroll-thin">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border-hairline text-[10px] uppercase tracking-[0.16em] text-ink-dim">
-                    <th className="px-5 py-3 font-semibold">{t('dash.history.col.server')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('dash.history.col.runtime')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('dash.history.col.node')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('dash.history.col.allocation')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('dash.history.col.created')}</th>
-                    <th className="px-5 py-3 text-right font-semibold">{t('dash.history.col.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-hairline">
-                  {data.deployments.map((d) => (
-                    <tr key={d.id} className="transition-colors hover:bg-surface-raised/60">
-                      <td className="px-5 py-3.5">
-                        <Link to={`/dashboard/servers/${d.id}`} className="font-semibold text-ink hover:text-accent">{d.serverName}</Link>
-                        <p className="tabular mt-0.5 text-[11px] text-ink-dim">
-                          {t('dash.history.res_memory')} {d.memoryMb}MB · {t('dash.history.res_cpu')} {d.cpuPercent}% · {t('dash.history.res_disk')} {d.diskMb}MB
-                        </p>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="badge badge-accent">{d.runtimeLabel}</span>
-                      </td>
-                      <td className="px-4 py-3.5 text-ink-muted">{d.nodeName}</td>
-                      <td className="tabular px-4 py-3.5 font-mono text-xs text-ink">
-                        {d.allocationIp}:{d.allocationPort}
-                      </td>
-                      <td className="tabular px-4 py-3.5 text-xs text-ink-muted">
-                        {formatDate(d.createdAt)} · {formatTime(d.createdAt)}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          <button type="button" className="btn btn-subtle btn-xs" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'start')}><Play size={12} />Start</button>
-                          <button type="button" className="btn btn-subtle btn-xs" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'stop')}><Square size={12} />Stop</button>
-                          <button type="button" className="btn btn-subtle btn-xs" disabled={!settings?.pteroClientApiKeySet || serverActionId === d.id} onClick={() => void runServerAction(d.id, 'reinstall')}><RotateCw size={12} />{lang === 'en' ? 'Reinstall' : 'Install ulang'}</button>
-                          <button type="button" className="btn btn-danger btn-xs" disabled={serverActionId === d.id} onClick={() => void runServerAction(d.id, 'delete')}><Trash2 size={12} />{lang === 'en' ? 'Delete' : 'Hapus'}</button>
-                          {panelUrl && <a href={panelUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-xs">{t('dash.history.open_panel')}<ArrowUpRight size={12} /></a>}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+          <ul className="divide-y divide-border-hairline">
+            {data.deployments.map((d) => (
+              <li key={d.id}>
+                <Link to={`/dashboard/servers/${d.id}`} className="group flex min-w-0 items-center gap-3 p-4 transition-colors hover:bg-surface-raised/70 sm:gap-5 sm:px-6 sm:py-5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-obsidian text-accent"><Server size={18}/></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2"><span className="max-w-full truncate text-sm font-semibold text-ink group-hover:text-accent sm:text-base">{d.serverName}</span><span className="badge badge-accent">{d.runtimeLabel}</span></span>
+                    <span className="mt-1 block truncate text-xs text-ink-dim">{d.nodeName} <span className="px-1">·</span>{d.allocationIp}:{d.allocationPort}</span>
+                    <span className="mt-1 block text-[11px] text-ink-dim">{t('dash.history.res_memory')} {d.memoryMb}MB <span className="px-1">·</span> CPU {d.cpuPercent}% <span className="px-1">·</span> {t('dash.history.res_disk')} {d.diskMb}MB <span className="hidden sm:inline"> · {formatDate(d.createdAt)} {formatTime(d.createdAt)}</span></span>
+                  </span>
+                  <span className="shrink-0 text-xl text-ink-dim transition-transform group-hover:translate-x-1 group-hover:text-accent" aria-hidden="true">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
 
         <div className="flex items-start gap-2 border-t border-border-hairline px-5 py-3 text-[11px] leading-relaxed text-ink-dim sm:px-6">
           <TriangleAlert size={13} className="mt-0.5 shrink-0 text-warning" />
-          <span>{t('dash.history.note')}{!settings?.pteroClientApiKeySet && <> · <span className="text-warning">{lang === 'en' ? 'Owner API key is not configured by admin; start/stop/reinstall are disabled.' : 'Key API owner belum diatur admin; start/stop/install ulang dinonaktifkan.'}</span></>}</span>
+          <span>{lang === 'en' ? 'Select a server to view usage, connection details, and controls.' : 'Pilih server untuk melihat pemakaian, alamat koneksi, dan kontrol server.'}</span>
         </div>
       </section>
     </div>

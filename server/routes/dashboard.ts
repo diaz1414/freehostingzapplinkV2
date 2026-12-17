@@ -180,7 +180,7 @@ export function handleDeployments(user: UserRow): Response {
 export async function handleServerAction(req: Request, user: UserRow, deploymentId: number): Promise<Response> {
   const body = await readJson<{ action?: string; signal?: string }>(req);
   const action = String(body.action || '');
-  if (!['start', 'stop', 'reinstall', 'delete'].includes(action)) throw Errors.badRequest('Aksi server tidak dikenal.', 'Unknown server action.');
+  if (!['start', 'stop', 'restart', 'reinstall', 'delete'].includes(action)) throw Errors.badRequest('Aksi server tidak dikenal.', 'Unknown server action.');
   const db = getDb();
   const row = db.query<{ id: number; ptero_server_id: number | null; ptero_identifier: string | null; deleted_at: string | null }, [number, number]>(
     'SELECT id, ptero_server_id, ptero_identifier, deleted_at FROM deployments WHERE id = ? AND user_id = ?',
@@ -207,8 +207,8 @@ export async function handleServerAction(req: Request, user: UserRow, deployment
   try {
     if (action === 'reinstall') await Ptero.clientReinstall(row.ptero_identifier, clientKey);
     else {
-      const signal = body.signal === 'stop' ? 'stop' : body.signal === 'start' ? 'start' : action;
-      if (signal !== 'start' && signal !== 'stop') throw Errors.badRequest('Pilih start atau stop.', 'Choose start or stop.');
+      const signal = body.signal === 'stop' ? 'stop' : body.signal === 'restart' ? 'restart' : body.signal === 'start' ? 'start' : action;
+      if (signal !== 'start' && signal !== 'stop' && signal !== 'restart') throw Errors.badRequest('Pilih start, stop, atau restart.', 'Choose start, stop, or restart.');
       await Ptero.clientPower(row.ptero_identifier, clientKey, signal);
     }
   } catch (err) { throw Errors.conflict(`Aksi Pterodactyl gagal: ${err instanceof Error ? err.message : err}`, 'The Pterodactyl action failed.'); }

@@ -116,7 +116,7 @@ export async function validateRootClientApiKey(apiKey: string, panelUrlOverride?
   }
 }
 
-export async function clientPower(identifier: string, apiKey: string, signal: 'start' | 'stop'): Promise<void> {
+export async function clientPower(identifier: string, apiKey: string, signal: 'start' | 'stop' | 'restart'): Promise<void> {
   await clientRequest(apiKey, 'POST', `/servers/${encodeURIComponent(identifier)}/power`, { signal });
 }
 

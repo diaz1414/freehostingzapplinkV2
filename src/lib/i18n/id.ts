@@ -248,7 +248,7 @@ export const id = {
   'dash.adblock.looks_good': 'Sepertinya iklan aktif kembali. Memuat ulang…',
 
   'dash.history.title': 'Server Saya',
-  'dash.history.subtitle': 'Kelola server Pterodactyl: start, stop, install ulang, atau hapus server.',
+  'dash.history.subtitle': 'Pilih server untuk melihat detail dan kontrolnya.',
   'dash.history.empty': 'Belum ada server. Buat server pertamamu!',
   'dash.history.empty_cta': 'Buat Server Pertama',
   'dash.history.col.server': 'Nama Server',
