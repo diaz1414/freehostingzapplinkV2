@@ -163,6 +163,7 @@ async function handleApi(req: Request, url: URL, server: AppServer): Promise<Res
         pteroPanelUrl: s.pteroPanelUrl,
         pteroClientUrl: s.pteroClientUrl,
         pteroConfigured: s.pteroConfigured,
+        pteroClientApiKeySet: s.pteroClientApiKeySet,
         slotCostXoin: s.slotCostXoin,
         streakStepPercent: s.streakStepPercent,
         streakMaxPercent: s.streakMaxPercent,
