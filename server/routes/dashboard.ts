@@ -238,7 +238,8 @@ export async function handleServerAction(req: Request, user: UserRow, deployment
 
 export async function handleServerDetail(user: UserRow, deploymentId: number): Promise<Response> {
   const db = getDb();
-  const server = db.query<Record<string, unknown>, [number, number]>(`SELECT d.*, p.status AS paidStatus, p.expires_at AS expiresAt, p.monthly_xoin AS monthlyXoin
+  const server = db.query<Record<string, unknown>, [number, number]>(`SELECT d.*, p.status AS paidStatus, p.expires_at AS expiresAt, p.monthly_xoin AS monthlyXoin,
+    (SELECT em.id FROM egg_mappings em WHERE em.ptero_egg_id = d.ptero_egg_id AND em.is_active = 1 ORDER BY em.id LIMIT 1) AS runtimeMappingId
     FROM deployments d LEFT JOIN paid_subscriptions p ON p.deployment_id = d.id
     WHERE d.id = ? AND d.user_id = ? AND d.deleted_at IS NULL`).get(deploymentId, user.id);
   if (!server) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
@@ -255,7 +256,7 @@ export async function handleServerDetail(user: UserRow, deploymentId: number): P
       else log.warn(`Gagal mengambil status live server ${deploymentId}: ${err instanceof Error ? err.message : err}`);
     }
   }
-  return json({ server: { id: server.id, identifier: server.ptero_identifier, serverName: server.server_name, runtimeLabel: server.runtime_label, nodeName: server.node_name,
+  return json({ server: { id: server.id, identifier: server.ptero_identifier, pteroEggId: server.ptero_egg_id, runtimeMappingId: server.runtimeMappingId || null, serverName: server.server_name, runtimeLabel: server.runtime_label, nodeName: server.node_name,
     allocationIp: server.allocation_ip, allocationPort: server.allocation_port, memoryMb: server.memory_mb, cpuPercent: server.cpu_percent,
     diskMb: server.disk_mb, createdAt: server.created_at, notes: server.notes || '', extraAllocationIp: server.extra_allocation_ip || null,
     extraAllocationPort: server.extra_allocation_port || null, hasExtraPort: Boolean(server.extra_allocation_id), paidStatus: server.paidStatus || null,
@@ -298,6 +299,38 @@ export async function handleAddServerPort(user: UserRow, deploymentId: number): 
   db.query('UPDATE deployments SET extra_allocation_id = ?, extra_allocation_ip = ?, extra_allocation_port = ? WHERE id = ? AND extra_allocation_id IS NULL')
     .run(allocation.allocationId, allocation.ip, allocation.port, deploymentId);
   return json({ ok: true, ip: allocation.ip, port: allocation.port });
+}
+
+export async function handleChangeServerRuntime(req: Request, user: UserRow, deploymentId: number): Promise<Response> {
+  const body = await readJson<{ eggMappingId?: number }>(req);
+  const mappingId = Number(body.eggMappingId);
+  if (!Number.isSafeInteger(mappingId) || mappingId <= 0) throw Errors.badRequest('Pilih runtime yang valid.', 'Choose a valid runtime.');
+  const db = getDb();
+  const deployment = db.query<{ ptero_server_id: number | null; ptero_egg_id: number; user_id: number }, [number, number]>(
+    'SELECT ptero_server_id, ptero_egg_id, user_id FROM deployments WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+  ).get(deploymentId, user.id);
+  if (!deployment) throw Errors.notFound('Server tidak ditemukan.', 'Server not found.');
+  if (!deployment.ptero_server_id) throw Errors.conflict('Server belum terhubung ke panel.', 'This server is not linked to Pterodactyl.');
+  const mapping = db.query<{ id: number; label: string; ptero_egg_id: number; ptero_nest_id: number }, [number]>(
+    'SELECT id, label, ptero_egg_id, ptero_nest_id FROM egg_mappings WHERE id = ? AND is_active = 1',
+  ).get(mappingId);
+  if (!mapping) throw Errors.badRequest('Runtime tidak tersedia.', 'This runtime is not available.');
+  if (mapping.ptero_egg_id === deployment.ptero_egg_id) return json({ ok: true, unchanged: true });
+  let egg: Ptero.PteroEgg;
+  try { egg = await Ptero.getEgg(mapping.ptero_nest_id, mapping.ptero_egg_id); }
+  catch (err) { throw Errors.conflict(`Egg runtime gagal dibaca: ${err instanceof Error ? err.message : err}`, 'Could not read the selected runtime egg.'); }
+  const startup = String(egg.startup || '').trim();
+  const image = Ptero.eggDockerImage(egg);
+  if (!startup || !image) throw Errors.conflict('Egg runtime tidak memiliki startup command atau Docker image.', 'The selected egg is missing its startup command or Docker image.');
+  try {
+    await Ptero.updateServerStartup(deployment.ptero_server_id, mapping.ptero_egg_id, image, startup, Ptero.eggDefaultEnvironment(egg));
+    await Ptero.reinstallServer(deployment.ptero_server_id);
+  } catch (err) {
+    throw Errors.conflict(`Gagal mengganti runtime atau memulai reinstall: ${err instanceof Error ? err.message : err}`, 'Could not change the runtime or start the reinstall.');
+  }
+  db.query('UPDATE deployments SET ptero_egg_id = ?, runtime_label = ? WHERE id = ? AND user_id = ?')
+    .run(mapping.ptero_egg_id, mapping.label, deploymentId, user.id);
+  return json({ ok: true, runtimeLabel: mapping.label, status: 'installing' });
 }
 
 export function handleLandingStats(): Response {

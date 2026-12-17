@@ -133,6 +133,14 @@ export async function updateServerDetails(serverId: number, userId: number, name
   await request('PATCH', `/servers/${serverId}/details`, { name, user: userId, description });
 }
 
+export async function updateServerStartup(serverId: number, eggId: number, image: string, startup: string, environment: Record<string, string>): Promise<void> {
+  await request('PATCH', `/servers/${serverId}/startup`, { egg: eggId, image, startup, environment, skip_scripts: false });
+}
+
+export async function reinstallServer(serverId: number): Promise<void> {
+  await request('POST', `/servers/${serverId}/reinstall`);
+}
+
 export async function addServerAllocation(serverId: number, allocationId: number, primaryAllocationId: number): Promise<void> {
   await request('PATCH', `/servers/${serverId}/build`, { allocation: primaryAllocationId, add_allocations: [allocationId] });
 }
